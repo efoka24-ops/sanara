@@ -46,7 +46,7 @@ test('console : suspension d’une pharmacie, facture saisie à la main, modèle
   await adminLogin(page);
 
   // Formule, abonnement et facture
-  await page.getByRole('link', { name: 'Abonnements' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Abonnements' }).click();
   await page.getByRole('button', { name: '+ Nouvelle formule' }).click();
   const dlg = page.getByRole('dialog');
   await dlg.getByLabel('Code').fill(`net${stamp}`.slice(0, 20));
@@ -68,7 +68,7 @@ test('console : suspension d’une pharmacie, facture saisie à la main, modèle
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Paramètres enregistrés.')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Facturation' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Facturation' }).click();
   await page.getByRole('button', { name: '+ Nouvelle facture' }).click();
   await page.getByRole('dialog').getByLabel('Pharmacie').selectOption({ label: 'Pharmacie Démo' });
   await page.getByRole('dialog').getByLabel('Montant (FCFA)').fill('90000');
@@ -82,7 +82,7 @@ test('console : suspension d’une pharmacie, facture saisie à la main, modèle
   await expect(page.getByText('MP-' + stamp)).toBeVisible();
 
   // Modèle d'e-mail : une variable inconnue est refusée, un texte valide est enregistré
-  await page.getByRole('link', { name: 'Modèles d’e-mails' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Modèles d’e-mails' }).click();
   await page.getByLabel('Message').fill('Bonjour {{inconnue}}');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByRole('alert')).toContainText('Variable inconnue : inconnue');
@@ -110,7 +110,7 @@ test('console : suspension d’une pharmacie, facture saisie à la main, modèle
   await expect(page.getByRole('button', { name: 'Suspendre la pharmacie' })).toBeVisible();
 
   // Le journal garde la trace des décisions
-  await page.getByRole('link', { name: 'Journal d’audit' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Journal d’audit' }).click();
   await page.getByLabel('Action (début du nom)').fill('pharmacy.');
   await expect(page.getByText('pharmacy.suspend')).toBeVisible();
 });

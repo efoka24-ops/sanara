@@ -515,7 +515,7 @@ Le design de la maquette s'applique **à l'identique** au web et au desktop (voi
 - [x] T280 [P] Test visuel de non-régression (captures Playwright comparées) des écrans A1, A7, B1 et C1 sur web et dans la fenêtre Electron : le rendu desktop doit être identique au web (tests/desktop/visual.spec.ts : demande d'accès, tableau de bord, catalogue et caisse capturés dans la fenêtre Electron et dans un navigateur à la même taille et densité, comparés (3 % toléré pour le lissage des lettres) ; les réglages compacts propres au poste ont été retirés)
 - [ ] T281 [US1] Formulaire d'accès en 4 étapes fidèle à A1 à A3 (stepper, carte avec repère glissable, récapitulatif) et écrans A4 (confirmation `PH-AAAA-NNNN`, suivi avec complément)
 - [ ] T282 [US2] Décision « Demander un complément » (B2) : documents concernés, message au demandeur, renvoi depuis le lien de suivi ; rejet avec motifs prédéfinis et option « autoriser une nouvelle demande »
-- [ ] T283 [US2] Choix de la formule et des postes autorisés à la validation (B2)
+- [x] T283 [US2] Choix de la formule et des postes autorisés à la validation (B2) (« Valider la demande » : choix de la formule active et du nombre de postes (borné par la formule) ; l'essai de 30 jours démarre dessus)
 - [ ] T284 [US3] Activation en deux temps (A6) : mot de passe (10 caractères, majuscule, chiffre, spécial) puis code SMS à 6 chiffres, appareils de confiance
 - [ ] T285 [US5] Connexion à deux modes (A7) : e-mail et code PIN de caisse ; double vérification TOTP obligatoire pour le super admin (B0)
 - [ ] T286 [US3] Assistant de configuration en 4 étapes (A8 à A11) et tableau de bord du premier jour (A12) avec liste d'actions de démarrage

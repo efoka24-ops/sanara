@@ -22,6 +22,9 @@ test('US2 : soumission, validation par le super admin, e-mail d’activation, pr
     .click();
   await expect(page.getByRole('heading', { name: /Pharmacie E2E us2/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Agrément d’ouverture' })).toBeVisible();
+  await page.getByRole('button', { name: 'Valider la demande' }).click();
+  await page.getByLabel('Formule').selectOption('standard');
+  await expect(page.getByLabel('Postes autorisés')).toHaveValue('1');
   await page.getByRole('button', { name: 'Valider et envoyer l’accès' }).click();
   await expect(page.getByText('Décision enregistrée.')).toBeVisible();
 

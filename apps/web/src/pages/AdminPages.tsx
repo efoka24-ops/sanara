@@ -83,15 +83,34 @@ export function AdminApplicationPage() {
   const { t } = useT();
   const { id = '' } = useParams();
   const [d, setD] = useState<Detail | null>(null);
-  const [mode, setMode] = useState<'reject' | 'info' | null>(null);
+  const [mode, setMode] = useState<'reject' | 'info' | 'approve' | null>(null);
+  // T283 : formule et nombre de postes choisis à la validation.
+  const [plans, setPlans] = useState<
+    { code: string; name: string; max_stations: number; active: number }[]
+  >([]);
+  const [choice, setChoice] = useState({ plan: '', stations: '1' });
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [again, setAgain] = useState(false);
   const [docs, setDocs] = useState<string[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
-    api<Detail>('GET', `/admin/applications/${id}`).then(setD);
+    api<Detail>('GET', `/admin/applications/${id}`).then((r) => {
+      setD(r);
+      setChoice((c) => ({ ...c, stations: String(r.application.pos_count ?? 1) }));
+    });
+    api<{ items: { code: string; name: string; max_stations: number; active: number }[] }>(
+      'GET',
+      '/admin/plans',
+    )
+      .then((r) => {
+        const active = r.items.filter((p) => p.active);
+        setPlans(active);
+        setChoice((c) => ({ ...c, plan: c.plan || (active[0]?.code ?? '') }));
+      })
+      .catch(() => undefined);
   }, [id]);
+  const chosen = plans.find((p) => p.code === choice.plan);
 
   async function act(path: string, body: object) {
     try {
@@ -160,9 +179,7 @@ export function AdminApplicationPage() {
       </section>
       {a.status === 'pending' && !mode && (
         <div className="actions">
-          <Button onClick={() => act('approve', { plan: 'trial', pos_count: a.pos_count })}>
-            {t('admin.detail.approve')}
-          </Button>
+          <Button onClick={() => setMode('approve')}>{t('admin.detail.approve')}</Button>
           <Button variant="warning" onClick={() => setMode('info')}>
             {t('admin.detail.info')}
           </Button>
@@ -170,6 +187,55 @@ export function AdminApplicationPage() {
             {t('admin.detail.reject')}
           </Button>
         </div>
+      )}
+      {mode === 'approve' && (
+        <section className="panel stack">
+          <h2>{t('admin.detail.approveTitle')}</h2>
+          <p className="muted">{t('admin.detail.approveHint')}</p>
+          <div className="grid2">
+            <label className="sa-field">
+              <span className="sa-field__label">{t('admin.detail.plan')}</span>
+              <select
+                className="sa-field__input"
+                value={choice.plan}
+                onChange={(e) => setChoice({ ...choice, plan: e.target.value })}
+              >
+                {plans.map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {p.name} · {t('admin.detail.maxStations', { n: p.max_stations })}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Field
+              label={t('admin.detail.stations')}
+              type="number"
+              min={1}
+              max={chosen?.max_stations}
+              value={choice.stations}
+              onChange={(e) => setChoice({ ...choice, stations: e.target.value })}
+            />
+          </div>
+          <div className="actions">
+            <Button variant="secondary" onClick={() => setMode(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              disabled={!choice.plan}
+              onClick={() =>
+                act('approve', {
+                  plan: choice.plan,
+                  pos_count: Math.max(
+                    1,
+                    Math.min(Number(choice.stations) || 1, chosen?.max_stations ?? 1),
+                  ),
+                })
+              }
+            >
+              {t('admin.detail.approveConfirm')}
+            </Button>
+          </div>
+        </section>
       )}
       {mode === 'reject' && (
         <section className="panel">

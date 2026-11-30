@@ -107,7 +107,7 @@
   "admin.apps.empty": "Aucune demande.",
   "admin.apps.examine": "Examiner →",
   "admin.detail.docs": "Documents",
-  "admin.detail.approve": "Valider et envoyer l’accès",
+  "admin.detail.approve": "Valider la demande",
   "admin.detail.reject": "Rejeter avec motif",
   "admin.detail.info": "Demander un complément",
   "admin.detail.reason": "Motif",
@@ -1021,5 +1021,11 @@
   "adm.dash.requestsMonth": "Demandes patients · mois",
   "adm.dash.renewals": "Abonnements à renouveler (14 j)",
   "adm.dash.urgencies": "Urgences du mois",
-  "adm.dash.urgencyValue": "{handled}/{urgent} prises en charge · {min} min"
+  "adm.dash.urgencyValue": "{handled}/{urgent} prises en charge · {min} min",
+  "admin.detail.approveTitle": "Valider la pharmacie",
+  "admin.detail.approveHint": "L’essai gratuit de 30 jours démarre sur la formule choisie ; un e-mail d’activation part au responsable.",
+  "admin.detail.plan": "Formule",
+  "admin.detail.maxStations": "{n} postes au plus",
+  "admin.detail.stations": "Postes autorisés",
+  "admin.detail.approveConfirm": "Valider et envoyer l’accès"
 }

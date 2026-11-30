@@ -107,7 +107,7 @@
   "admin.apps.empty": "No requests.",
   "admin.apps.examine": "Review →",
   "admin.detail.docs": "Documents",
-  "admin.detail.approve": "Approve and send access",
+  "admin.detail.approve": "Approve the request",
   "admin.detail.reject": "Reject with reason",
   "admin.detail.info": "Request more information",
   "admin.detail.reason": "Reason",
@@ -1021,5 +1021,11 @@
   "adm.dash.requestsMonth": "Patient requests · month",
   "adm.dash.renewals": "Subscriptions to renew (14 d)",
   "adm.dash.urgencies": "Emergencies this month",
-  "adm.dash.urgencyValue": "{handled}/{urgent} handled · {min} min"
+  "adm.dash.urgencyValue": "{handled}/{urgent} handled · {min} min",
+  "admin.detail.approveTitle": "Approve the pharmacy",
+  "admin.detail.approveHint": "The 30-day free trial starts on the chosen plan; an activation e-mail is sent to the owner.",
+  "admin.detail.plan": "Plan",
+  "admin.detail.maxStations": "up to {n} stations",
+  "admin.detail.stations": "Allowed stations",
+  "admin.detail.approveConfirm": "Approve and send access"
 }
