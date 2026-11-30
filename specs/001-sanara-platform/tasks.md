@@ -57,7 +57,7 @@ MVP 1 : US1→US8, US10→US12, US27, US28 · MVP 2 : US18, US19, US21→US24, U
 - [x] T016 **[TDD]** Test d'isolation générique `apps/api/tests/Isolation/TenantIsolationTest.php` : pour chaque modèle portant `tenant_id`, un utilisateur du tenant A ne lit/écrit rien du tenant B
 - [x] T017 Couche d'accès tenant-aware : trait/scope global qui ajoute `tenant_id` à toute lecture et écriture, interdiction par test statique des requêtes brutes sans scope (`apps/api/app/Common/Tenancy/`) ; MySQL n'a pas de RLS
 - [x] T018 Middleware de contexte tenant : résout le tenant depuis le jeton et le place dans le contexte de requête (`apps/api/app/Common/Tenancy/TenantContext.php`) (TenantContext fait ; middleware lié au jeton à écrire avec les routes)
-- [ ] T019 Script de seed : pays Cameroun, rôles par défaut, super admin initial, catalogue de référence (jeu minimal) (`apps/api/prisma/seed.ts`) (Seeder rôles + Cameroun fait ; super admin initial et catalogue de référence à faire)
+- [x] T019 Script de seed : pays Cameroun, rôles par défaut, super admin initial, catalogue de référence (jeu minimal) (`apps/api/prisma/seed.ts`) (Provisioner : migrations, rôles, Cameroun, formules, super admin initial (variables d'environnement) ; catalogue de référence chargé à la demande (POST /app/products/reference))
 
 ### Sécurité et transverse API
 
@@ -345,7 +345,7 @@ MVP 1 : US1→US8, US10→US12, US27, US28 · MVP 2 : US18, US19, US21→US24, U
 - [ ] T191 [US24] Orchestrateur d'escalade (job en base traité par le cron chaque minute) : notification, SMS, appel/WhatsApp via `NotificationChannel`, relances, repli final (`apps/api/src/modules/presence/EscalationProcessor.php`) ; documenter la granularité de 1 minute du cron (e-mail à 0 min, SMS au titulaire puis aux adjoints, repli au patient, par le cron et la page de suivi ; restent l'appel et WhatsApp (pas de fournisseur), SMS réels avec la clé du fournisseur)
 - [ ] T192 [US24] Réglages d'escalade par pharmacie (ordre, délais, canaux, numéros) (délai entre alertes et alerte hors horaires réglables dans « Ma vitrine » ; l'ordre et les canaux restent fixes)
 - [x] T193 [US24] Indicateur de présence et réglage de disponibilité dans l'interface pharmacie (interrupteur « Disponible pour les patients » dans la barre latérale)
-- [ ] T194 [US24] Suivi des temps de prise en charge d'urgence pour le super admin
+- [x] T194 [US24] Suivi des temps de prise en charge d'urgence pour le super admin (délai moyen entre l'urgence et la prise en charge, urgences restées sans réponse (console S1))
 
 **Checkpoint US24** ✅
 
@@ -443,19 +443,19 @@ MVP 1 : US1→US8, US10→US12, US27, US28 · MVP 2 : US18, US19, US21→US24, U
 
 ## Phase 32 : V2 - US32 Pharmacies et abonnements (P2)
 
-- [ ] T251 [P] [US32] Modèles `Plan`, `Subscription`, `PlatformInvoice`
-- [ ] T252 **[TDD]** [US32] Tests : essai 30 jours, délai de grâce, lecture seule, retrait du site public à la suspension
-- [ ] T253 [US32] Console : liste des pharmacies, suspension/réactivation, gestion des plans (`apps/web/src/app/(admin)/pharmacies/`)
-- [ ] T254 [US32] Facturation d'abonnement et suivi des impayés (saisie manuelle de paiement en v1)
-- [ ] T255 [US32] Mode lecture seule/export après expiration et notifications de relance
+- [x] T251 [P] [US32] Modèles `Plan`, `Subscription`, `PlatformInvoice` (plans, subscriptions, platform_invoices (0010), subscription_notices (0022), quota de lectures par formule (0021))
+- [x] T252 **[TDD]** [US32] Tests : essai 30 jours, délai de grâce, lecture seule, retrait du site public à la suspension (SubscriptionLifecycleTest : essai de 30 jours à la validation, grâce de 7 jours, lecture seule, retrait du site public, relances, paiement qui rouvre)
+- [x] T253 [US32] Console : liste des pharmacies, suspension/réactivation, gestion des plans (`apps/web/src/app/(admin)/pharmacies/`) (console : pharmacies, fiche, suspension et réactivation, formules)
+- [x] T254 [US32] Facturation d'abonnement et suivi des impayés (saisie manuelle de paiement en v1) (factures saisies à la main, paiement Mobile Money, virement ou espèces ; un paiement prolonge l'abonnement d'un mois)
+- [x] T255 [US32] Mode lecture seule/export après expiration et notifications de relance (lecture seule (consulter, exporter, clôturer la caisse) après la grâce ; relance 7 jours avant et à l'échéance ; bandeau dans l'espace pharmacie)
 
 ## Phase 33 : V2 - US33 Supervision, audit, modération (P2)
 
 - [ ] T256 [P] [US33] Modèles `Report` (signalements), `Review` (avis), gabarits de messages éditables
-- [ ] T257 [US33] Statistiques globales (pharmacies actives, demandes, taux d'escalade) (`apps/web/src/app/(admin)/statistiques/`)
-- [ ] T258 [US33] Consultation filtrable du journal d'audit, lecture seule
-- [ ] T259 [US33] File de modération des signalements et avis
-- [ ] T260 [US33] Éditeur de gabarits d'emails/SMS FR/EN
+- [x] T257 [US33] Statistiques globales (pharmacies actives, demandes, taux d'escalade) (`apps/web/src/app/(admin)/statistiques/`) (S1 : pharmacies actives, demandes en attente, demandes patients du mois, abonnements à renouveler, urgences et délai moyen de prise en charge)
+- [x] T258 [US33] Consultation filtrable du journal d'audit, lecture seule (journal d'audit filtrable par action, pharmacie et dates, en lecture seule)
+- [ ] T259 [US33] File de modération des signalements et avis (file de modération des signalements faite ; les avis des patients n'existent pas encore)
+- [ ] T260 [US33] Éditeur de gabarits d'emails/SMS FR/EN (modèles d'e-mails FR/EN modifiables avec variables et aperçu ; les SMS ne sont pas encore modifiables)
 
 ## Phase 34 : V2 - US35 Notifications, sauvegarde, export, consentements (P2)
 
@@ -550,8 +550,8 @@ Le design de la maquette s'applique **à l'identique** au web et au desktop (voi
 ### Compléments issus de l'atlas des écrans (2026-11-24)
 
 - [ ] T311 [US33] Signalements B7 : fausse urgence répétée, limitation d'envoi d'urgences par numéro, classement sans suite
-- [ ] T312 [US33] Paramètres globaux B10 : validité du lien, 2FA, quota de demandes par patient et par jour (5), délai de libération (24 h), mode maintenance, version desktop
+- [x] T312 [US33] Paramètres globaux B10 : validité du lien, 2FA, quota de demandes par patient et par jour (5), délai de libération (24 h), mode maintenance, version desktop (PlatformSettings : validité des liens, double vérification du super admin, quota de demandes par patient et par jour, délai de libération, mode maintenance ; la version du poste reste informative)
 - [ ] T313 [US14] Conventions de tiers payant : part assureur en pourcentage, facturation groupée de fin de mois
 - [ ] T314 [US30] Rapports C5 : prévision saisonnière de la demande, produits dormants (90 jours), export PDF/Excel, envoi planifié par e-mail
 - [ ] T315 [US17] Alerte à la délivrance : comparaison des allergies du patient avec les produits de l'ordonnance (C2)
-- [ ] T316 [P] Matrice rôle → écrans de l'atlas appliquée aux autorisations (titulaire, adjoint, magasinier, caissier, super admin) avec tests d'accès
+- [x] T316 [P] Matrice rôle → écrans de l'atlas appliquée aux autorisations (titulaire, adjoint, magasinier, caissier, super admin) avec tests d'accès (tests/Security/RoleMatrixTest.php : 12 écrans × 7 rôles, refus 401 ou 403 sans données)

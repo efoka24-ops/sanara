@@ -24,6 +24,8 @@ final class AdminService
     {
         $n = fn (string $sql, array $p = []): int => (int) ($this->db->one($sql, $p)['n'] ?? 0);
         $now = $this->clock->stamp();
+        $month = $this->clock->now()->format('Y-m-01 00:00:00.000');
+        $soon = $this->clock->stamp($this->clock->now()->modify('+14 days'));
         $mrr = $this->db->one("SELECT COALESCE(SUM(p.price_month), 0) AS n FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.status = 'active'")['n'] ?? 0;
         return [
             'pending_applications' => $n("SELECT COUNT(*) AS n FROM pharmacy_applications WHERE status IN ('pending', 'info_requested')"),
@@ -32,7 +34,33 @@ final class AdminService
             'open_reports' => $n("SELECT COUNT(*) AS n FROM reports WHERE status = 'open'"),
             'overdue_invoices' => $n("SELECT COUNT(*) AS n FROM platform_invoices WHERE status = 'issued' AND due_at < ?", [$now]),
             'mrr' => (int) $mrr,
+            'patient_requests_month' => $n('SELECT COUNT(*) AS n FROM patient_requests WHERE created_at >= ?', [$month]),
+            'renewals_due' => $n("SELECT COUNT(*) AS n FROM subscriptions WHERE status IN ('trial', 'active') AND COALESCE(trial_ends_at, period_end) BETWEEN ? AND ?", [$now, $soon]),
+            'urgencies' => $this->urgencies($month),
             'queue' => $this->db->all("SELECT id, number, pharmacy_name, city, region, status, created_at FROM pharmacy_applications WHERE status IN ('pending', 'info_requested') ORDER BY created_at LIMIT 5"),
+        ];
+    }
+
+    /**
+     * T194 : urgences du mois, prises en charge ou restées sans réponse, et délai moyen jusqu'à la prise en charge.
+     *
+     * @return array{urgent: int, handled: int, unanswered: int, average_minutes: ?int}
+     */
+    private function urgencies(string $month): array
+    {
+        $rows = $this->db->all('SELECT id, created_at, escalation_state FROM patient_requests WHERE urgent = 1 AND created_at >= ?', [$month]);
+        $delays = [];
+        foreach ($rows as $r) {
+            $taken = $this->db->one("SELECT MIN(created_at) AS at FROM request_events WHERE request_id = ? AND kind = 'taken'", [$r['id']]);
+            if ($taken !== null && $taken['at'] !== null) {
+                $delays[] = (strtotime(substr((string) $taken['at'], 0, 19) . ' UTC') - strtotime(substr((string) $r['created_at'], 0, 19) . ' UTC')) / 60;
+            }
+        }
+        return [
+            'urgent' => count($rows),
+            'handled' => count($delays),
+            'unanswered' => count(array_filter($rows, static fn (array $r) => in_array($r['escalation_state'], ['exhausted', 'closed'], true))),
+            'average_minutes' => $delays === [] ? null : (int) round(array_sum($delays) / count($delays)),
         ];
     }
 

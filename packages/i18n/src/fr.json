@@ -1017,5 +1017,9 @@
   "dash.watch.low": "Stock bas : {n}",
   "dash.watch.expiring": "Périme le {date}",
   "dash.receive": "Réception de stock",
-  "dash.unavailable": "Indicateurs indisponibles pour l’instant (poste hors ligne ?). La caisse et le stock restent accessibles par le menu."
+  "dash.unavailable": "Indicateurs indisponibles pour l’instant (poste hors ligne ?). La caisse et le stock restent accessibles par le menu.",
+  "adm.dash.requestsMonth": "Demandes patients · mois",
+  "adm.dash.renewals": "Abonnements à renouveler (14 j)",
+  "adm.dash.urgencies": "Urgences du mois",
+  "adm.dash.urgencyValue": "{handled}/{urgent} prises en charge · {min} min"
 }

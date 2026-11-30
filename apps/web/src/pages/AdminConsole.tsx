@@ -31,6 +31,14 @@ interface Dash {
   open_reports: number;
   overdue_invoices: number;
   mrr: number;
+  patient_requests_month: number;
+  renewals_due: number;
+  urgencies: {
+    urgent: number;
+    handled: number;
+    unanswered: number;
+    average_minutes: number | null;
+  };
   queue: {
     id: string;
     number: string;
@@ -55,6 +63,19 @@ export function AdminDashboardPage() {
     ['adm.dash.reports', d.open_reports, '/admin/signalements'],
     ['adm.dash.overdue', d.overdue_invoices, '/admin/facturation'],
     ['adm.dash.mrr', money(d.mrr), '/admin/abonnements'],
+    ['adm.dash.requestsMonth', d.patient_requests_month, '/admin/pharmacies'],
+    ['adm.dash.renewals', d.renewals_due, '/admin/abonnements'],
+    [
+      'adm.dash.urgencies',
+      d.urgencies.urgent === 0
+        ? '0'
+        : t('adm.dash.urgencyValue', {
+            handled: d.urgencies.handled,
+            urgent: d.urgencies.urgent,
+            min: d.urgencies.average_minutes ?? '–',
+          }),
+      '/admin/signalements',
+    ],
   ];
   return (
     <div>

@@ -1017,5 +1017,9 @@
   "dash.watch.low": "Low: {n}",
   "dash.watch.expiring": "Expires {date}",
   "dash.receive": "Receive stock",
-  "dash.unavailable": "Figures unavailable right now (offline?). The till and stock stay available from the menu."
+  "dash.unavailable": "Figures unavailable right now (offline?). The till and stock stay available from the menu.",
+  "adm.dash.requestsMonth": "Patient requests · month",
+  "adm.dash.renewals": "Subscriptions to renew (14 d)",
+  "adm.dash.urgencies": "Emergencies this month",
+  "adm.dash.urgencyValue": "{handled}/{urgent} handled · {min} min"
 }
