@@ -34,12 +34,23 @@ function page(title: string, body: string, width: '58' | '80'): string {
   );
 }
 
+/** Heure du poste, comme au comptoir (T307) : jamais l'heure UTC brute. */
+export function local(iso: string): string {
+  return new Intl.DateTimeFormat('fr-FR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(iso));
+}
+
 export function receipt(sale: SaleRecord, shop: PharmacyHeader, duplicate: boolean): string {
   const cur = shop.currency;
   let body =
     `<div class="c"><b>${esc(shop.name)}</b><br>${esc(shop.address)}<br>Tél ${esc(shop.phone)}<br>Agrément ${esc(shop.licenseNumber)}</div>` +
     (duplicate ? '<p class="c"><span class="dup">DUPLICATA</span></p>' : '') +
-    `${SEP}<div>Ticket ${esc(sale.number)}<br>${esc(sale.createdAt.slice(0, 16).replace('T', ' '))} UTC</div>${SEP}<table>`;
+    `${SEP}<div>Ticket ${esc(sale.number)}<br>${esc(local(sale.createdAt))}</div>${SEP}<table>`;
   for (const l of sale.lines) {
     const discount = l.discountBp > 0 ? ` (−${l.discountBp / 100} %)` : '';
     body +=
@@ -64,7 +75,7 @@ export function zReport(report: SessionReport, shop: PharmacyHeader): string {
   const cur = shop.currency;
   let body =
     `<div class="c"><b>${esc(shop.name)}</b><br>Rapport Z ${esc(report.closedAt ? 'poste' : '(session ouverte)')}</div>${SEP}` +
-    `<div>Caisse ${esc(report.station)}<br>Ouverture ${esc(report.openedAt.slice(0, 16).replace('T', ' '))}<br>Clôture ${esc((report.closedAt ?? '').slice(0, 16).replace('T', ' '))}</div>${SEP}<table>` +
+    `<div>Caisse ${esc(report.station)}<br>Ouverture ${esc(local(report.openedAt))}<br>Clôture ${report.closedAt ? esc(local(report.closedAt)) : ''}</div>${SEP}<table>` +
     row('Ventes', String(report.salesCount)) +
     row('Chiffre d’affaires TTC', money(report.salesTotal, cur)) +
     row('dont TVA', money(report.vatTotal, cur)) +

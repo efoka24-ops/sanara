@@ -92,6 +92,10 @@ final class SalesHttpTest extends TestCase
         [, , $html] = $this->call('GET', "/app/sales/{$sale['id']}/receipt", null, $cashier);
         $this->assertStringContainsString('Paracétamol 500', $html);
         $this->assertStringNotContainsString('DUPLICATA', $html);
+        // T307 : heure du pays (Douala, UTC+1), caisse et caissier sur le ticket.
+        $this->assertStringContainsString('24/11/2026 09:00', $html);
+        $this->assertStringNotContainsString('UTC', $html);
+        $this->assertStringContainsString('Caisse CAISSE1', $html);
         $this->assertStringContainsString('DUPLICATA', $this->call('GET', "/app/sales/{$sale['id']}/receipt?width=58", null, $cashier)[2]);
         $this->assertStringContainsString('F-2026-000001', $this->call('GET', "/app/sales/{$sale['id']}/invoice", null, $cashier)[2]);
     }

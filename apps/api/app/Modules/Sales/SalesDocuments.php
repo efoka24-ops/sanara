@@ -23,7 +23,11 @@ final class SalesDocuments
         if ($duplicate) {
             $b .= '<p class="c"><span class="dup">DUPLICATA</span></p>';
         }
-        $b .= '<div class="sep"></div><div>Ticket ' . P::e($sale['number']) . '<br>' . P::e(substr((string) $sale['created_at'], 0, 16)) . ' UTC · ' . P::e($cashier) . '</div><div class="sep"></div><table>';
+        $b .= '<div class="sep"></div><div>Ticket ' . P::e($sale['number']) . '<br>' . P::e(self::local((string) $sale['created_at'], $t['timezone'] ?? null))
+            . '<br>Caisse ' . P::e($sale['station'] ?? '') . ' · ' . P::e($cashier)
+            . (!empty($sale['customer_name']) ? '<br>Client ' . P::e($sale['customer_name']) : '')
+            . (!empty($sale['pickup_number']) ? '<br>Retrait de la demande ' . P::e($sale['pickup_number']) : '')
+            . '</div><div class="sep"></div><table>';
         foreach ($sale['lines'] as $l) {
             $b .= '<tr><td colspan="2">' . P::e($l['name']) . '</td></tr><tr><td>' . P::e($l['qty']) . ' × ' . P::money((int) $l['unit_price'], $cur) . ((int) $l['discount_bp'] > 0 ? ' (−' . ((int) $l['discount_bp'] / 100) . ' %)' : '') . '</td><td class="n">' . P::money((int) $l['line_total'], $cur) . '</td></tr>';
         }
@@ -123,5 +127,12 @@ final class SalesDocuments
         }
         $b .= '</table><div class="sep"></div><table class="tot"><tr><td>Total de l’avoir</td><td class="n">' . P::money((int) $c['amount'], $cur) . '</td></tr></table>';
         return P::wrap('Avoir ' . (string) $c['number'], $b . '<div class="sep"></div><p>Signature du client</p><p style="height:50px"></p>', 'a4');
+    }
+
+    /** Date et heure à l'heure du pays de la pharmacie, comme on la lit au comptoir. */
+    public static function local(string $utc, ?string $timezone): string
+    {
+        $at = new \DateTimeImmutable(substr($utc, 0, 19), new \DateTimeZone('UTC'));
+        return $at->setTimezone(new \DateTimeZone($timezone ?: 'Africa/Douala'))->format('d/m/Y H:i');
     }
 }

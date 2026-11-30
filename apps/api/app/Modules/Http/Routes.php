@@ -574,7 +574,7 @@ final class Routes
             })->add($perm('inventory.validate'));
 
             // --- Caisse et ventes (US10, US11) ---
-            $tenantInfo = static fn (Request $q): array => $s->db->one('SELECT name, license_number, address, phone, currency FROM tenants WHERE id = ?', [(string) $q->getAttribute('tenantId')]) ?? [];
+            $tenantInfo = static fn (Request $q): array => $s->db->one('SELECT t.name, t.license_number, t.address, t.phone, t.currency, c.timezone FROM tenants t LEFT JOIN countries c ON c.code = t.country_code WHERE t.id = ?', [(string) $q->getAttribute('tenantId')]) ?? [];
             $emailOf = static fn (string $id): string => (string) ($s->db->one('SELECT email FROM users WHERE id = ?', [$id])['email'] ?? '');
             $html = static function (Response $r, string $page): Response {
                 $r->getBody()->write($page);
@@ -614,6 +614,8 @@ final class Routes
             $g->get('/sales/{id}', fn (Request $q, Response $r, array $a) => $json($r, $s->sales->get($a['id'])))->add($perm('sales.create'));
             $g->get('/sales/{id}/receipt', function (Request $q, Response $r, array $a) use ($s, $html, $tenantInfo, $emailOf) {
                 $sale = $s->sales->get($a['id']);
+                $pickup = $s->db->one('SELECT number FROM patient_requests WHERE tenant_id = ? AND sale_id = ?', [(string) $q->getAttribute('tenantId'), $a['id']]);
+                $sale['pickup_number'] = $pickup['number'] ?? null;
                 $n = $s->sales->markPrinted($a['id']);
                 $page = \Sanara\Modules\Sales\SalesDocuments::receipt($sale, $tenantInfo($q), $s->setup->settings(), $emailOf((string) $sale['cashier_id']), $n > 1, isset($q->getQueryParams()['width']) ? (string) $q->getQueryParams()['width'] : null);
                 return $html($r, $page);

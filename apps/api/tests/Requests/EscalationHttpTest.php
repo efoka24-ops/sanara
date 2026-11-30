@@ -240,6 +240,15 @@ final class EscalationHttpTest extends TestCase
         $this->assertFalse($this->follow($fourth['code'])['urgent']);
         $this->assertCount(6, $this->mailsTo('request_urgent'));
         $this->assertFalse($this->send(true, '+237 677 00 00 00')['urgent_limited'], 'un autre numéro');
+
+        // T311 : signalé une seule fois à la console, numéro masqué.
+        $this->send(true);
+        $reports = $this->db->all('SELECT kind, pharmacy_id, subject, details FROM reports');
+        $this->assertCount(1, $reports);
+        $this->assertSame(['false_urgency', 'T1'], [$reports[0]['kind'], $reports[0]['pharmacy_id']]);
+        $this->assertStringContainsString('33', (string) $reports[0]['subject']);
+        $this->assertStringNotContainsString('690 11 22', (string) $reports[0]['subject'] . $reports[0]['details']);
+        $this->assertStringContainsString('SAN-00001', (string) $reports[0]['details']);
     }
 
     public function testTheCronRunsTheChain(): void

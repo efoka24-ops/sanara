@@ -104,6 +104,9 @@ final class PatientService
             }
             return $number;
         });
+        if ($limited) {
+            $this->reportRepeatedUrgencies($phoneKey, $phone);
+        }
         if ($urgent) {
             $this->escalation->start($id);
         } elseif (!$this->presence->anyoneOnline()) {
@@ -346,6 +349,25 @@ final class PatientService
         if ($quota > 0 && $sent >= $quota) {
             throw new ApiException('too_many_requests', 429, ['quota' => $quota]);
         }
+    }
+
+    /** T311 : urgences répétées depuis un numéro : signalées une fois par jour à la console, numéro masqué. */
+    private function reportRepeatedUrgencies(string $phoneKey, string $phone): void
+    {
+        $masked = '+237 •• •• •• ' . substr((string) preg_replace('/D/', '', $phone), -2);
+        $subject = "Urgences répétées depuis le $masked";
+        $since = $this->clock->stamp($this->clock->now()->modify('-24 hours'));
+        if ($this->db->one('SELECT id FROM reports WHERE pharmacy_id = ? AND subject = ? AND created_at >= ?', [$this->ctx->require(), $subject, $since]) !== null) {
+            return;
+        }
+        $numbers = array_column(array_filter(
+            $this->tdb->select('patient_requests', ['phone_key' => $phoneKey], 'created_at'),
+            static fn (array $r) => $r['created_at'] >= $since,
+        ), 'number');
+        $this->db->insert('reports', [
+            'id' => Ulid::generate(), 'kind' => 'false_urgency', 'pharmacy_id' => $this->ctx->require(), 'subject' => mb_substr($subject, 0, 160),
+            'details' => 'Demandes : ' . implode(', ', $numbers), 'status' => 'open', 'note' => null, 'created_at' => $this->clock->stamp(), 'handled_by' => null, 'handled_at' => null,
+        ]);
     }
 
     /** Urgences déclarées par ce numéro dans la pharmacie ces dernières 24 h. */
