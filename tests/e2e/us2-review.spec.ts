@@ -38,8 +38,14 @@ test('US2 : soumission, validation par le super admin, e-mail d’activation, pr
   await page.getByLabel('Confirmation').fill('Pharma#Secure2026');
   await page.getByRole('button', { name: 'Continuer' }).click();
   // A6 : code reçu par SMS (000000 avec le fournisseur local des tests).
-  await expect(page.getByText(/code à 6 chiffres par SMS/)).toBeVisible();
-  await page.getByLabel('Code reçu par SMS').fill('000000');
+  await expect(
+    page.getByText(/code à 6 chiffres par SMS au .* et par e-mail à o•••@e2e\.test/),
+  ).toBeVisible();
+  if (process.env.SHOTS)
+    await page.screenshot({ path: `${process.env.SHOTS}/activation-code.png` });
+  const codeMail = await mailFor(request, 'owner-us2@e2e.test', /Votre code Sanara/);
+  const code = codeMail.subject.match(/\d{6}/)?.[0] ?? '';
+  await page.getByLabel('Code reçu par SMS ou par e-mail').fill(code);
   await page.getByRole('button', { name: 'Activer mon compte' }).click();
   await expect(page.getByText('Compte activé')).toBeVisible();
 

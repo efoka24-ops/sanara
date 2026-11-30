@@ -1029,12 +1029,13 @@
   "admin.detail.stations": "Postes autorisés",
   "admin.detail.approveConfirm": "Valider et envoyer l’accès",
   "activate.step2": "Sécurité · étape 2 sur 2",
-  "activate.smsTitle": "Vérifiez votre numéro",
-  "activate.smsSent": "Nous avons envoyé un code à 6 chiffres par SMS au {phone}. Il protège l’accès aux données de santé.",
-  "activate.code": "Code reçu par SMS",
+  "activate.smsTitle": "Saisissez votre code",
+  "activate.code": "Code reçu par SMS ou par e-mail",
   "activate.activate": "Activer mon compte",
   "activate.badCode": "Code incorrect ou expiré.",
   "activate.codeResend": "Renvoyer le code",
   "activate.codeResendIn": "Renvoyer le code dans {n} s",
-  "err.sms_unavailable": "L’envoi du code par SMS est momentanément impossible. Réessayez dans quelques minutes."
+  "err.sms_unavailable": "L’envoi du code par SMS est momentanément impossible. Réessayez dans quelques minutes.",
+  "activate.codeSentBoth": "Nous avons envoyé un code à 6 chiffres par SMS au {phone} et par e-mail à {email}. Saisissez celui que vous recevez en premier : il protège l’accès aux données de santé.",
+  "activate.codeSentEmail": "Nous avons envoyé un code à 6 chiffres par e-mail à {email}. Il protège l’accès aux données de santé."
 }

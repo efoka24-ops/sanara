@@ -97,7 +97,7 @@ final class HttpTest extends TestCase
         [$st, $u] = $this->call('GET', '/public/activation/' . $m[1]);
         $this->assertTrue($u['usable']);
         [$st, $step] = $this->call('POST', '/public/activation/' . $m[1], ['password' => 'Pharma#Secure2026']);
-        $this->assertSame([200, true], [$st, $step['sms_required']], 'A6 : code par SMS au responsable');
+        $this->assertSame([200, true], [$st, $step['code_required']], 'A6 : code par SMS et par e-mail au responsable');
         $this->assertSame(422, $this->call('POST', '/public/activation/' . $m[1] . '/code', ['code' => '999999'])[0]);
         [$st] = $this->call('POST', '/public/activation/' . $m[1] . '/code', ['code' => '000000']);
         $this->assertSame(204, $st);

@@ -52,7 +52,7 @@ final class Services
     public readonly \Sanara\Modules\Tenants\DashboardService $dashboard;
     public readonly \Sanara\Modules\Requests\EscalationService $escalation;
     public readonly \Sanara\Modules\Notifications\Sms\SmsProvider $sms;
-    public readonly \Sanara\Modules\Notifications\Sms\OtpProvider $otp;
+    public readonly \Sanara\Modules\Notifications\Sms\LocalOtpProvider $otp;
     public readonly \Sanara\Modules\Team\TeamService $team;
     public readonly \Sanara\Modules\Applications\ActivationResendService $activationResend;
     public readonly \Sanara\Modules\Catalog\CatalogService $catalog;
@@ -89,10 +89,8 @@ final class Services
         $this->sms = $sms ?? ($config->smsUrl !== '' && $config->smsKey !== ''
             ? new \Sanara\Modules\Notifications\Sms\TeeeotpSmsProvider($config->smsUrl, $config->smsKey)
             : new \Sanara\Modules\Notifications\Sms\ConsoleSmsProvider());
-        // Codes de vérification : votre service de SMS s'il est configuré, sinon codes locaux.
-        $this->otp = $config->smsUrl !== '' && $config->smsKey !== ''
-            ? new \Sanara\Modules\Notifications\Sms\TeeeotpOtpProvider($config->smsUrl, $config->smsKey)
-            : new \Sanara\Modules\Notifications\Sms\LocalOtpProvider($db, $clock, $this->sms, $config->env === 'testing');
+        // Codes de vérification générés par Sanara, envoyés par SMS (service configuré) et par e-mail.
+        $this->otp = new \Sanara\Modules\Notifications\Sms\LocalOtpProvider($db, $clock, $this->sms, $config->env === 'testing', $this->jobs);
 
         $this->subscriptions = new \Sanara\Modules\Admin\SubscriptionPolicy($db, $clock, $this->jobs);
         $key = base64_decode($config->storageKey, true);

@@ -4,24 +4,39 @@ declare(strict_types=1);
 namespace Sanara\Modules\Notifications\Sms;
 
 use Sanara\Common\Clock;
+use Sanara\Common\Jobs\JobQueue;
 use Sanara\Common\Persistence\Db;
 use Sanara\Common\Ulid;
 
 /**
- * Sans service de SMS configuré (développement, tests) : le code est envoyé par le fournisseur SMS
- * courant (journal en développement) ; seul son hachage est gardé. En tests, le code est toujours
- * 000000 pour que les scénarios puissent le saisir.
+ * Codes de vérification générés par Sanara : seul leur hachage est gardé. Le même code part par SMS
+ * (service configuré, ou journal en développement) et par e-mail. En tests, le code est toujours 000000
+ * pour que les scénarios puissent le saisir.
  */
 final class LocalOtpProvider implements OtpProvider
 {
-    private const MINUTES = 5;
+    private const MINUTES = 15;
     private const ATTEMPTS = 5;
 
-    public function __construct(private readonly Db $db, private readonly Clock $clock, private readonly SmsProvider $sms, private readonly bool $testing)
-    {
+    public function __construct(
+        private readonly Db $db,
+        private readonly Clock $clock,
+        private readonly SmsProvider $sms,
+        private readonly bool $testing,
+        private readonly ?JobQueue $jobs = null,
+    ) {
     }
 
     public function start(string $phone, string $purpose): string
+    {
+        return $this->send($phone, null, 'fr', $purpose);
+    }
+
+    /**
+     * Envoie le même code par SMS (si un numéro est connu) et par e-mail (si une adresse est connue).
+     * L'échec du SMS n'empêche pas l'e-mail : la personne garde un moyen de s'activer.
+     */
+    public function send(?string $phone, ?string $email, string $locale, string $purpose): string
     {
         $code = $this->testing ? '000000' : sprintf('%06d', random_int(0, 999999));
         $id = Ulid::generate();
@@ -29,7 +44,20 @@ final class LocalOtpProvider implements OtpProvider
             'id' => $id, 'code_hash' => hash('sha256', $id . $code), 'attempts' => 0,
             'expires_at' => $this->clock->stamp($this->clock->now()->modify('+' . self::MINUTES . ' minutes')), 'created_at' => $this->clock->stamp(),
         ]);
-        $this->sms->send($phone, "$code est votre code Sanara. Valide 5 min. Ne le partagez avec personne.");
+        $smsError = null;
+        if ($phone !== null && trim($phone) !== '') {
+            try {
+                // Sans accents : un SMS tient en 160 caractères.
+                $this->sms->send($phone, "$code est votre code Sanara. Valide 15 min. Ne le partagez avec personne.");
+            } catch (SmsException $e) {
+                $smsError = $e;
+            }
+        }
+        if ($email !== null && $email !== '' && $this->jobs !== null) {
+            $this->jobs->push('mail', ['template' => 'verification_code', 'to' => $email, 'locale' => $locale, 'vars' => ['code' => $code, 'duree' => self::MINUTES . ' minutes']]);
+        } elseif ($smsError !== null) {
+            throw $smsError;
+        }
         return $id;
     }
 

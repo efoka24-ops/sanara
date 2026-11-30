@@ -67,6 +67,12 @@ final class EmailTemplates
             'en' => ['subject' => 'Sanara is now read-only',
                 'body' => "Hello,\n\nThe subscription of {{pharmacie}} ended on {{date}}. Your data can still be viewed and exported, but nothing can be changed. Pay the invoice to resume."],
         ],
+        'verification_code' => [
+            'fr' => ['subject' => 'Votre code Sanara : {{code}}',
+                'body' => "Bonjour,\n\nVotre code de vérification Sanara est : {{code}}\n\nIl est valable {{duree}}. Ne le communiquez à personne : l'équipe Sanara ne vous le demandera jamais."],
+            'en' => ['subject' => 'Your Sanara code: {{code}}',
+                'body' => "Hello,\n\nYour Sanara verification code is: {{code}}\n\nIt is valid for {{duree}}. Never share it: the Sanara team will never ask for it."],
+        ],
         'account_locked' => [
             'fr' => ['subject' => 'Compte Sanara verrouillé temporairement',
                 'body' => "Bonjour,\n\nLe compte {{compte}} a été verrouillé 15 minutes après plusieurs échecs de connexion. S'il ne s'agit pas de vous ou d'un membre de l'équipe, changez le mot de passe."],

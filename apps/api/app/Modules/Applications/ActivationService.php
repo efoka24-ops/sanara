@@ -12,7 +12,7 @@ use Sanara\Common\Persistence\Db;
 /** US3 : activation du compte propriétaire par lien à usage unique et durée limitée. */
 final class ActivationService
 {
-    public function __construct(private readonly Db $db, private readonly Clock $clock, private readonly PasswordHasher $hasher, private readonly ?\Sanara\Modules\Notifications\Sms\OtpProvider $otp = null)
+    public function __construct(private readonly Db $db, private readonly Clock $clock, private readonly PasswordHasher $hasher, private readonly ?\Sanara\Modules\Notifications\Sms\LocalOtpProvider $otp = null)
     {
     }
 
@@ -33,10 +33,10 @@ final class ActivationService
     }
 
     /**
-     * T284, A6 : première étape. Avec un numéro et un service de SMS, le mot de passe est gardé (haché) et
-     * un code part par SMS ; sinon le compte est activé tout de suite.
+     * T284, A6 : première étape. Le mot de passe est gardé (haché) et un code à 6 chiffres part par SMS
+     * (si un numéro est connu) et par e-mail ; le compte n'est actif qu'après ce code.
      *
-     * @return array{sms_required: bool, phone?: string}
+     * @return array{code_required: bool, phone?: ?string, email?: string}
      */
     public function start(string $token, string $password): array
     {
@@ -44,25 +44,18 @@ final class ActivationService
             throw new ApiException('validation_failed', 422, ['fields' => ['password' => 'policy']]);
         }
         $t = $this->find($token) ?? throw new ApiException('invalid_token', 401);
-        $phone = trim((string) ($this->db->one('SELECT phone FROM users WHERE id = ?', [$t['user_id']])['phone'] ?? ''));
-        if ($this->otp === null || $phone === '') {
+        if ($this->otp === null) {
             $this->activate($token, $password);
-            return ['sms_required' => false];
+            return ['code_required' => false];
         }
-        try {
-            $challenge = $this->otp->start($phone, 'activation');
-        } catch (SanaraModulesNotificationsSmsSmsException $e) {
-            if ($e->errorCode === 'INVALID_PHONE') {
-                // Numéro hors du réseau couvert : pas de code possible, activation directe.
-                $this->activate($token, $password);
-                return ['sms_required' => false];
-            }
-            throw $e->errorCode === 'TOO_MANY_REQUESTS' || $e->errorCode === 'QUOTA_EXCEEDED'
-                ? new ApiException('too_many_requests', 429, ['retryAfter' => $e->retryAfter])
-                : new ApiException('sms_unavailable', 503);
-        }
+        [$challenge, $user] = $this->sendCode($t);
         $this->db->execute('UPDATE activation_tokens SET pending_hash = ?, otp_id = ? WHERE id = ?', [$this->hasher->hash($password), $challenge, $t['id']]);
-        return ['sms_required' => true, 'phone' => '+237 •• •• •• ' . substr((string) preg_replace('/\D/', '', $phone), -2)];
+        $digits = (string) preg_replace('/\D/', '', (string) ($user['phone'] ?? ''));
+        return [
+            'code_required' => true,
+            'phone' => $digits === '' ? null : "+237\u{a0}••\u{a0}••\u{a0}••\u{a0}" . substr($digits, -2),
+            'email' => self::maskEmail((string) $user['email']),
+        ];
     }
 
     /** Nouveau code pour la même activation (le précédent ne vaut plus). */
@@ -72,11 +65,33 @@ final class ActivationService
         if ($t['pending_hash'] === null || $this->otp === null) {
             throw new ApiException('conflict', 409);
         }
-        $phone = (string) ($this->db->one('SELECT phone FROM users WHERE id = ?', [$t['user_id']])['phone'] ?? '');
-        $this->db->execute('UPDATE activation_tokens SET otp_id = ? WHERE id = ?', [$this->otp->start($phone, 'activation'), $t['id']]);
+        $this->db->execute('UPDATE activation_tokens SET otp_id = ? WHERE id = ?', [$this->sendCode($t)[0], $t['id']]);
     }
 
-    /** Seconde étape : le code reçu par SMS active le compte avec le mot de passe choisi. */
+    /**
+     * @param array<string, mixed> $t
+     * @return array{0: string, 1: array<string, mixed>}
+     */
+    private function sendCode(array $t): array
+    {
+        $user = $this->db->one('SELECT email, phone, locale FROM users WHERE id = ?', [$t['user_id']]) ?? throw new ApiException('invalid_token', 401);
+        try {
+            $challenge = $this->otp->send($user['phone'] ?? null, (string) $user['email'], (string) ($user['locale'] ?? 'fr'), 'activation');
+        } catch (\Sanara\Modules\Notifications\Sms\SmsException $e) {
+            throw $e->errorCode === 'TOO_MANY_REQUESTS' || $e->errorCode === 'QUOTA_EXCEEDED'
+                ? new ApiException('too_many_requests', 429, ['retryAfter' => $e->retryAfter])
+                : new ApiException('sms_unavailable', 503);
+        }
+        return [$challenge, $user];
+    }
+
+    private static function maskEmail(string $email): string
+    {
+        [$name, $domain] = array_pad(explode('@', $email, 2), 2, '');
+        return mb_substr($name, 0, 1) . '•••@' . $domain;
+    }
+
+    /** Seconde étape : le code reçu par SMS ou par e-mail active le compte avec le mot de passe choisi. */
     public function confirm(string $token, string $code): void
     {
         $t = $this->find($token) ?? throw new ApiException('invalid_token', 401);

@@ -7,6 +7,7 @@ use PHPUnit\Framework\TestCase;
 use Sanara\Common\Auth\PasswordHasher;
 use Sanara\Common\Clock;
 use Sanara\Common\Errors\ApiException;
+use Sanara\Common\Jobs\JobQueue;
 use Sanara\Common\Persistence\Db;
 use Sanara\Common\Persistence\Seeder;
 use Sanara\Common\Persistence\UserRepository;
@@ -48,7 +49,7 @@ final class ActivationSmsTest extends TestCase
                 return 'x';
             }
         };
-        $this->svc = new ActivationService($this->db, $this->clock, new PasswordHasher(), new LocalOtpProvider($this->db, $this->clock, $sms, true));
+        $this->svc = new ActivationService($this->db, $this->clock, new PasswordHasher(), new LocalOtpProvider($this->db, $this->clock, $sms, true, new JobQueue($this->db, $this->clock)));
     }
 
     private function stateOf(string $email): string
@@ -59,7 +60,8 @@ final class ActivationSmsTest extends TestCase
     public function testThePasswordIsKeptUntilTheSmsCodeIsConfirmed(): void
     {
         $step = $this->svc->start('tok-ok', 'Motdepasse#2026');
-        $this->assertSame(['sms_required' => true, 'phone' => '+237 •• •• •• 00'], $step);
+        $this->assertSame(['code_required' => true, 'phone' => "+237\u{a0}••\u{a0}••\u{a0}••\u{a0}00", 'email' => 'o•••@x.cm'], $step);
+        $this->assertSame(['o@x.cm'], $this->mailedCodes(), 'le même code part aussi par e-mail');
         $this->assertSame('pending_activation', $this->stateOf('o@x.cm'), 'pas encore actif');
         $this->assertCount(1, $this->sent);
         $this->assertStringContainsString('000000', $this->sent[0][1]);
@@ -85,11 +87,27 @@ final class ActivationSmsTest extends TestCase
         $this->assertSame('active', $this->stateOf('o@x.cm'));
     }
 
-    public function testAnAccountWithoutPhoneIsActivatedAtOnce(): void
+    public function testAnAccountWithoutPhoneGetsTheCodeByEmail(): void
     {
-        $this->assertSame(['sms_required' => false], $this->svc->start('tok-sans', 'Motdepasse#2026'));
+        $this->assertSame(['code_required' => true, 'phone' => null, 'email' => 's•••@x.cm'], $this->svc->start('tok-sans', 'Motdepasse#2026'));
+        $this->assertSame([], $this->sent, 'pas de SMS sans numéro');
+        $this->assertSame(['sans@x.cm'], $this->mailedCodes());
+        $this->svc->confirm('tok-sans', '000000');
         $this->assertSame('active', $this->stateOf('sans@x.cm'));
-        $this->assertSame([], $this->sent);
+    }
+
+    /** @return list<string> destinataires des e-mails de code */
+    private function mailedCodes(): array
+    {
+        $to = [];
+        foreach ($this->db->all('SELECT payload FROM jobs') as $j) {
+            $p = json_decode((string) $j['payload'], true);
+            if ($p['template'] === 'verification_code') {
+                $this->assertSame('000000', $p['vars']['code']);
+                $to[] = $p['to'];
+            }
+        }
+        return $to;
     }
 
     public function testNoCodeWithoutAPasswordFirst(): void

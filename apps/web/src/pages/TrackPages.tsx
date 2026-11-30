@@ -131,7 +131,7 @@ export function ActivatePage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   // A6 : seconde étape, code reçu par SMS.
-  const [sms, setSms] = useState<string | null>(null);
+  const [sms, setSms] = useState<{ phone: string | null; email: string } | null>(null);
   const [code, setCode] = useState('');
   const [wait, setWait] = useState(0);
   useEffect(() => {
@@ -151,14 +151,12 @@ export function ActivatePage() {
       return;
     }
     try {
-      const step = await api<{ sms_required: boolean; phone?: string } | undefined>(
-        'POST',
-        `/public/activation/${token}`,
-        { password: pw },
-      );
+      const step = await api<
+        { code_required: boolean; phone?: string | null; email?: string } | undefined
+      >('POST', `/public/activation/${token}`, { password: pw });
       setMsg(null);
-      if (step?.sms_required) {
-        setSms(step.phone ?? '');
+      if (step?.code_required) {
+        setSms({ phone: step.phone ?? null, email: step.email ?? '' });
         setWait(60);
       } else setDone(true);
     } catch (e) {
@@ -212,7 +210,11 @@ export function ActivatePage() {
       <div className="card-form">
         <p className="eyebrow">{t('activate.step2')}</p>
         <h1>{t('activate.smsTitle')}</h1>
-        <p className="muted">{t('activate.smsSent', { phone: sms })}</p>
+        <p className="muted">
+          {sms.phone
+            ? t('activate.codeSentBoth', { phone: sms.phone, email: sms.email })
+            : t('activate.codeSentEmail', { email: sms.email })}
+        </p>
         <label className="sa-field">
           <span className="sa-field__label">{t('activate.code')}</span>
           <input

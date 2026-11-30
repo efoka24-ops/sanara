@@ -61,7 +61,9 @@ final class TeamHttpTest extends TestCase
 
         $job = $this->s->db->one('SELECT payload FROM jobs WHERE payload LIKE ?', ['%member_invited%']);
         preg_match('#/activer/([\w\-]+)#', (string) json_decode($job['payload'], true)['vars']['lien_activation'], $m);
-        $this->assertSame(204, $this->call('POST', '/public/activation/' . $m[1], ['password' => 'Cashier#Secure2026'])[0]);
+        // A6 : mot de passe, puis code reçu par e-mail (000000 en tests).
+        $this->assertSame(200, $this->call('POST', '/public/activation/' . $m[1], ['password' => 'Cashier#Secure2026'])[0]);
+        $this->assertSame(204, $this->call('POST', '/public/activation/' . $m[1] . '/code', ['code' => '000000'])[0]);
 
         $cashier = $this->login('ibrahim@t1.cm', 'Cashier#Secure2026');
         $this->assertSame(403, $this->call('GET', '/app/team', null, $cashier)[0]);
