@@ -85,7 +85,7 @@ test('le caissier vend en espèces sur la préproduction puis clôture sa caisse
   });
 
   await login(page, 'cashier');
-  await page.getByRole('link', { name: 'Caisse' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Caisse' }).click();
   await page.getByLabel('Nom du poste').fill('Staging');
   await page.getByRole('button', { name: 'Ouvrir la caisse' }).click();
   await page.getByLabel('Scanner ou chercher un produit (F1)').fill(name);
@@ -154,7 +154,7 @@ test('un produit sous ordonnance est refusé sans pharmacien, accepté avec son 
   await closeOpenSession(request, 'cashier');
 
   await login(page, 'cashier');
-  await page.getByRole('link', { name: 'Caisse' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Caisse' }).click();
   await page.getByLabel('Nom du poste').fill('RX');
   await page.getByRole('button', { name: 'Ouvrir la caisse' }).click();
   await page.getByLabel('Scanner ou chercher un produit (F1)').fill(name);
@@ -205,7 +205,7 @@ test('le magasinier réceptionne et le titulaire valide un inventaire', async ({
   });
 
   await login(page, 'owner');
-  await page.getByRole('link', { name: 'Stock' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Stock' }).click();
   await page.getByRole('link', { name: 'Inventaire' }).click();
   await page
     .getByRole('button', { name: new RegExp(`I-\\d{4}-`) })
