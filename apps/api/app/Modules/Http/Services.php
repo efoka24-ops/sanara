@@ -52,6 +52,7 @@ final class Services
     public readonly \Sanara\Modules\Tenants\DashboardService $dashboard;
     public readonly \Sanara\Modules\Requests\EscalationService $escalation;
     public readonly \Sanara\Modules\Notifications\Sms\SmsProvider $sms;
+    public readonly \Sanara\Modules\Notifications\Sms\OtpProvider $otp;
     public readonly \Sanara\Modules\Team\TeamService $team;
     public readonly \Sanara\Modules\Applications\ActivationResendService $activationResend;
     public readonly \Sanara\Modules\Catalog\CatalogService $catalog;
@@ -84,6 +85,15 @@ final class Services
         $this->limiter = new RateLimiter($db, $clock);
         $this->jobs = new JobQueue($db, $clock);
         $this->platform = new \Sanara\Common\PlatformSettings($db);
+        // Sans fournisseur configuré, les SMS sont seulement journalisés (aucune clé dans le dépôt).
+        $this->sms = $sms ?? ($config->smsUrl !== '' && $config->smsKey !== ''
+            ? new \Sanara\Modules\Notifications\Sms\TeeeotpSmsProvider($config->smsUrl, $config->smsKey)
+            : new \Sanara\Modules\Notifications\Sms\ConsoleSmsProvider());
+        // Codes de vérification : votre service de SMS s'il est configuré, sinon codes locaux.
+        $this->otp = $config->smsUrl !== '' && $config->smsKey !== ''
+            ? new \Sanara\Modules\Notifications\Sms\TeeeotpOtpProvider($config->smsUrl, $config->smsKey)
+            : new \Sanara\Modules\Notifications\Sms\LocalOtpProvider($db, $clock, $this->sms, $config->env === 'testing');
+
         $this->subscriptions = new \Sanara\Modules\Admin\SubscriptionPolicy($db, $clock, $this->jobs);
         $key = base64_decode($config->storageKey, true);
         $box = new \Sanara\Common\Crypto\SecretBox($key !== false && strlen($key) === 32 ? $key : sodium_crypto_generichash('sanara-mfa|' . $config->jwtSecret));
@@ -111,7 +121,7 @@ final class Services
         $this->publicPharmacies = new PublicPharmacyService($db, $clock, $this->storage);
         $this->publicProjection = new \Sanara\Modules\Applications\PublicPharmacyProjection($db, $clock, $this->subscriptions);
         $this->review = new ReviewService($db, $clock, $this->jobs, $config->appUrl, $this->platform, $this->subscriptions);
-        $this->activation = new ActivationService($db, $clock, $hasher);
+        $this->activation = new ActivationService($db, $clock, $hasher, $this->otp);
         $mailer = match (true) {
             $config->mailDir !== '' && $config->env !== 'production' => new \Sanara\Modules\Notifications\Email\FileMailer($config->mailDir),
             $config->mailHost !== '' => new SmtpMailer($config->mailHost, $config->mailPort, $config->mailEncryption, $config->mailUser, $config->mailPassword, $config->mailFromName),
@@ -135,10 +145,6 @@ final class Services
         $this->customers = new \Sanara\Modules\Customers\CustomerService($db, $tdb, $clock, $this->cash, $seq, $this->tenant);
         $ledger = new \Sanara\Modules\Requests\RequestLedger($db, $tdb, $clock, $this->platform);
         $this->sales = new \Sanara\Modules\Sales\SalesService($db, $tdb, $clock, $this->stock, $this->cash, $seq, $this->authz, $this->pin, $this->tenant, $this->customers, $ledger);
-        // Sans fournisseur configuré, les SMS sont seulement journalisés (aucune clé dans le dépôt).
-        $this->sms = $sms ?? ($config->smsUrl !== '' && $config->smsKey !== ''
-            ? new \Sanara\Modules\Notifications\Sms\TeeeotpSmsProvider($config->smsUrl, $config->smsKey)
-            : new \Sanara\Modules\Notifications\Sms\ConsoleSmsProvider());
         $this->presence = new \Sanara\Modules\Requests\PresenceService($db, $tdb, $this->tenant, $clock);
         $this->dashboard = new \Sanara\Modules\Tenants\DashboardService($db, $tdb, $this->tenant, $clock, $this->authz, $this->cash, $this->stock, $this->presence);
         $this->escalation = new \Sanara\Modules\Requests\EscalationService($db, $tdb, $this->tenant, $clock, $this->jobs, $this->sms, $ledger);

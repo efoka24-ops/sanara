@@ -96,7 +96,10 @@ final class HttpTest extends TestCase
         preg_match('#/activer/([\w\-]+)#', (string) json_decode($token['payload'], true)['vars']['lien_activation'], $m);
         [$st, $u] = $this->call('GET', '/public/activation/' . $m[1]);
         $this->assertTrue($u['usable']);
-        [$st] = $this->call('POST', '/public/activation/' . $m[1], ['password' => 'Pharma#Secure2026']);
+        [$st, $step] = $this->call('POST', '/public/activation/' . $m[1], ['password' => 'Pharma#Secure2026']);
+        $this->assertSame([200, true], [$st, $step['sms_required']], 'A6 : code par SMS au responsable');
+        $this->assertSame(422, $this->call('POST', '/public/activation/' . $m[1] . '/code', ['code' => '999999'])[0]);
+        [$st] = $this->call('POST', '/public/activation/' . $m[1] . '/code', ['code' => '000000']);
         $this->assertSame(204, $st);
 
         [$st, $owner] = $this->call('POST', '/auth/login', ['email' => 'a.mballa@exemple.cm', 'password' => 'Pharma#Secure2026']);

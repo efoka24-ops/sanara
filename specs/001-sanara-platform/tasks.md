@@ -516,7 +516,7 @@ Le design de la maquette s'applique **à l'identique** au web et au desktop (voi
 - [ ] T281 [US1] Formulaire d'accès en 4 étapes fidèle à A1 à A3 (stepper, carte avec repère glissable, récapitulatif) et écrans A4 (confirmation `PH-AAAA-NNNN`, suivi avec complément)
 - [ ] T282 [US2] Décision « Demander un complément » (B2) : documents concernés, message au demandeur, renvoi depuis le lien de suivi ; rejet avec motifs prédéfinis et option « autoriser une nouvelle demande »
 - [x] T283 [US2] Choix de la formule et des postes autorisés à la validation (B2) (« Valider la demande » : choix de la formule active et du nombre de postes (borné par la formule) ; l'essai de 30 jours démarre dessus)
-- [ ] T284 [US3] Activation en deux temps (A6) : mot de passe (10 caractères, majuscule, chiffre, spécial) puis code SMS à 6 chiffres, appareils de confiance
+- [ ] T284 [US3] Activation en deux temps (A6) : mot de passe (10 caractères, majuscule, chiffre, spécial) puis code SMS à 6 chiffres, appareils de confiance (activation en deux temps (A6) : mot de passe (règles A6), puis code à 6 chiffres par SMS via teeeotp, renvoi après 60 s ; activation directe sans numéro ; restent les appareils de confiance)
 - [ ] T285 [US5] Connexion à deux modes (A7) : e-mail et code PIN de caisse ; double vérification TOTP obligatoire pour le super admin (B0)
 - [ ] T286 [US3] Assistant de configuration en 4 étapes (A8 à A11) et tableau de bord du premier jour (A12) avec liste d'actions de démarrage
 - [ ] T287 [US32] Écrans Pharmacies, fiche et suspension (B3, B4), Formules (B5), Facturation (B6) conformes à la maquette

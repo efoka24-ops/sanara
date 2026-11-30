@@ -139,9 +139,20 @@ final class Routes
         $app->get('/public/activation/{token}', function (Request $req, Response $res, array $a) use ($s, $json) {
             return $json($res, ['usable' => $s->activation->isUsable($a['token'])]);
         });
-        $app->post('/public/activation/{token}', function (Request $req, Response $res, array $a) use ($s, $body, $limit) {
+        $app->post('/public/activation/{token}', function (Request $req, Response $res, array $a) use ($s, $body, $limit, $json) {
             $limit($req, 'activate', 10, 3600);
-            $s->activation->activate($a['token'], (string) ($body($req)['password'] ?? ''));
+            // A6 : avec un numéro, un code par SMS est demandé avant l'activation.
+            $step = $s->activation->start($a['token'], (string) ($body($req)['password'] ?? ''));
+            return $step['sms_required'] ? $json($res, $step) : $res->withStatus(204);
+        });
+        $app->post('/public/activation/{token}/code', function (Request $req, Response $res, array $a) use ($s, $body, $limit) {
+            $limit($req, 'activate-code', 10, 900);
+            $s->activation->confirm($a['token'], (string) ($body($req)['code'] ?? ''));
+            return $res->withStatus(204);
+        });
+        $app->post('/public/activation/{token}/code/resend', function (Request $req, Response $res, array $a) use ($s, $limit) {
+            $limit($req, 'activate-resend', 3, 900);
+            $s->activation->resend($a['token']);
             return $res->withStatus(204);
         });
 

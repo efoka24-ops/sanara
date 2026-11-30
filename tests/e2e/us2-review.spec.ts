@@ -36,6 +36,10 @@ test('US2 : soumission, validation par le super admin, e-mail d’activation, pr
   await page.goto(link!);
   await page.getByLabel('Mot de passe', { exact: true }).fill('Pharma#Secure2026');
   await page.getByLabel('Confirmation').fill('Pharma#Secure2026');
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  // A6 : code reçu par SMS (000000 avec le fournisseur local des tests).
+  await expect(page.getByText(/code à 6 chiffres par SMS/)).toBeVisible();
+  await page.getByLabel('Code reçu par SMS').fill('000000');
   await page.getByRole('button', { name: 'Activer mon compte' }).click();
   await expect(page.getByText('Compte activé')).toBeVisible();
 

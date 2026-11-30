@@ -130,6 +130,15 @@ export function ActivatePage() {
   const [pw2, setPw2] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // A6 : seconde étape, code reçu par SMS.
+  const [sms, setSms] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = window.setTimeout(() => setWait(wait - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [wait]);
   useEffect(() => {
     api<{ usable: boolean }>('GET', `/public/activation/${token}`)
       .then((r) => setUsable(r.usable))
@@ -142,15 +151,48 @@ export function ActivatePage() {
       return;
     }
     try {
-      await api('POST', `/public/activation/${token}`, { password: pw });
-      setDone(true);
+      const step = await api<{ sms_required: boolean; phone?: string } | undefined>(
+        'POST',
+        `/public/activation/${token}`,
+        { password: pw },
+      );
       setMsg(null);
+      if (step?.sms_required) {
+        setSms(step.phone ?? '');
+        setWait(60);
+      } else setDone(true);
     } catch (e) {
       setMsg(
         e instanceof ApiError && e.code === 'validation_failed'
           ? t('activate.rules')
+          : e instanceof ApiError && ['sms_unavailable', 'too_many_requests'].includes(e.code)
+            ? t(`err.${e.code}`)
+            : t('activate.invalid'),
+      );
+    }
+  }
+
+  async function confirm() {
+    try {
+      await api('POST', `/public/activation/${token}/code`, { code });
+      setDone(true);
+      setMsg(null);
+    } catch (e) {
+      setMsg(
+        e instanceof ApiError && e.code === 'invalid_code'
+          ? t('activate.badCode')
           : t('activate.invalid'),
       );
+    }
+  }
+
+  async function resend() {
+    try {
+      await api('POST', `/public/activation/${token}/code/resend`);
+      setWait(60);
+      setMsg(null);
+    } catch {
+      setMsg(t('err.sms_unavailable'));
     }
   }
 
@@ -163,6 +205,36 @@ export function ActivatePage() {
         <Link className="sa-btn" to="/connexion">
           {t('login.submit')}
         </Link>
+      </div>
+    );
+  if (sms !== null)
+    return (
+      <div className="card-form">
+        <p className="eyebrow">{t('activate.step2')}</p>
+        <h1>{t('activate.smsTitle')}</h1>
+        <p className="muted">{t('activate.smsSent', { phone: sms })}</p>
+        <label className="sa-field">
+          <span className="sa-field__label">{t('activate.code')}</span>
+          <input
+            className="sa-field__input"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+          />
+        </label>
+        {msg && (
+          <div role="alert" className="form-error">
+            {msg}
+          </div>
+        )}
+        <Button type="button" block onClick={confirm} disabled={code.length !== 6}>
+          {t('activate.activate')}
+        </Button>
+        <button type="button" className="link" disabled={wait > 0} onClick={resend}>
+          {wait > 0 ? t('activate.codeResendIn', { n: wait }) : t('activate.codeResend')}
+        </button>
       </div>
     );
   return (

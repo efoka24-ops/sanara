@@ -95,7 +95,7 @@
   "activate.title": "Choose your password",
   "activate.confirm": "Confirmation",
   "activate.rules": "At least 10 characters, one capital letter, one digit and one special character.",
-  "activate.submit": "Activate my account",
+  "activate.submit": "Continue",
   "activate.invalid": "This link is invalid or has expired.",
   "activate.done": "Account activated. You can now sign in.",
   "activate.mismatch": "Passwords do not match.",
@@ -1027,5 +1027,14 @@
   "admin.detail.plan": "Plan",
   "admin.detail.maxStations": "up to {n} stations",
   "admin.detail.stations": "Allowed stations",
-  "admin.detail.approveConfirm": "Approve and send access"
+  "admin.detail.approveConfirm": "Approve and send access",
+  "activate.step2": "Security · step 2 of 2",
+  "activate.smsTitle": "Verify your number",
+  "activate.smsSent": "We sent a 6-digit code by text to {phone}. It protects access to health data.",
+  "activate.code": "Code received by text",
+  "activate.activate": "Activate my account",
+  "activate.badCode": "Incorrect or expired code.",
+  "activate.codeResend": "Send the code again",
+  "activate.codeResendIn": "Send again in {n} s",
+  "err.sms_unavailable": "The SMS code cannot be sent right now. Try again in a few minutes."
 }

@@ -95,7 +95,7 @@
   "activate.title": "Choisissez votre mot de passe",
   "activate.confirm": "Confirmation",
   "activate.rules": "10 caractères minimum, une majuscule, un chiffre et un caractère spécial.",
-  "activate.submit": "Activer mon compte",
+  "activate.submit": "Continuer",
   "activate.invalid": "Ce lien est invalide ou expiré.",
   "activate.done": "Compte activé. Vous pouvez vous connecter.",
   "activate.mismatch": "Les mots de passe ne correspondent pas.",
@@ -1027,5 +1027,14 @@
   "admin.detail.plan": "Formule",
   "admin.detail.maxStations": "{n} postes au plus",
   "admin.detail.stations": "Postes autorisés",
-  "admin.detail.approveConfirm": "Valider et envoyer l’accès"
+  "admin.detail.approveConfirm": "Valider et envoyer l’accès",
+  "activate.step2": "Sécurité · étape 2 sur 2",
+  "activate.smsTitle": "Vérifiez votre numéro",
+  "activate.smsSent": "Nous avons envoyé un code à 6 chiffres par SMS au {phone}. Il protège l’accès aux données de santé.",
+  "activate.code": "Code reçu par SMS",
+  "activate.activate": "Activer mon compte",
+  "activate.badCode": "Code incorrect ou expiré.",
+  "activate.codeResend": "Renvoyer le code",
+  "activate.codeResendIn": "Renvoyer le code dans {n} s",
+  "err.sms_unavailable": "L’envoi du code par SMS est momentanément impossible. Réessayez dans quelques minutes."
 }
