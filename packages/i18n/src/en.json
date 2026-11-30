@@ -1037,5 +1037,18 @@
   "activate.codeResendIn": "Send again in {n} s",
   "err.sms_unavailable": "The SMS code cannot be sent right now. Try again in a few minutes.",
   "activate.codeSentBoth": "We sent a 6-digit code by text to {phone} and by e-mail to {email}. Enter whichever arrives first: it protects access to health data.",
-  "activate.codeSentEmail": "We sent a 6-digit code by e-mail to {email}. It protects access to health data."
+  "activate.codeSentEmail": "We sent a 6-digit code by e-mail to {email}. It protects access to health data.",
+  "login.remember": "Remember this computer",
+  "login.stationLabel": "Till computer",
+  "login.pinNoStation": "This computer is not recognised yet. Sign in once by e-mail and tick “Remember this computer”: the team can then sign in with their PIN.",
+  "login.pinNobody": "Nobody has chosen a PIN yet. Each person sets it in Security after signing in by e-mail.",
+  "login.who": "Your name",
+  "login.whoPick": "Choose your name",
+  "login.pin": "PIN (4 digits)",
+  "errors.invalid_station": "This computer is no longer recognised. Sign in by e-mail.",
+  "team.stations": "Remembered computers",
+  "team.stationsHint": "On these computers the team signs in with their till PIN. Forget a lost or replaced computer.",
+  "team.stationsNone": "No remembered computer.",
+  "team.stationLastUsed": "Last sign-in",
+  "team.stationForget": "Forget this computer"
 }

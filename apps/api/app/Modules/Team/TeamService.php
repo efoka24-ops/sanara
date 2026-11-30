@@ -37,7 +37,7 @@ final class TeamService
     /** @return list<array<string, mixed>> */
     public function members(string $tenantId): array
     {
-        $members = $this->db->all('SELECT id, email, phone, role_code, status, created_at FROM users WHERE tenant_id = ? AND deleted_at IS NULL ORDER BY created_at', [$tenantId]);
+        $members = $this->db->all('SELECT id, email, display_name, phone, role_code, status, created_at FROM users WHERE tenant_id = ? AND deleted_at IS NULL ORDER BY created_at', [$tenantId]);
         foreach ($members as &$member) {
             $overrides = $this->db->all('SELECT permission_code, granted FROM user_permission_overrides WHERE user_id = ?', [(string) $member['id']]);
             $member['permissions'] = $this->authz->permissionsFor((string) $member['id']);
@@ -77,7 +77,7 @@ final class TeamService
         }
         $id = $this->users->create([
             'tenant_id' => $tenantId, 'role_code' => $in['role'], 'email' => $in['email'], 'phone' => $phone,
-            'status' => 'pending_activation', 'password_hash' => '!' . bin2hex(random_bytes(16)),
+            'display_name' => mb_substr(trim((string) $in['name']), 0, 120), 'status' => 'pending_activation', 'password_hash' => '!' . bin2hex(random_bytes(16)),
         ]);
         $token = $this->activation->issueToken($id, 72);
         $this->audit->record('team.invite', ['tenant_id' => $tenantId, 'user_id' => $actorId, 'entity' => 'user', 'entity_id' => $id, 'after' => ['role' => $in['role']]]);

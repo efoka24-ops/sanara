@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { logout } from '../api/client';
 
 export type Role =
   'super_admin' | 'owner' | 'pharmacist' | 'storekeeper' | 'preparateur' | 'cashier' | 'accountant';
@@ -28,7 +29,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () => ({
       session,
       signIn: setSession,
-      signOut: () => setSession(null),
+      signOut: () => {
+        void logout();
+        setSession(null);
+      },
       can: (p) => session?.permissions.includes(p) ?? false,
     }),
     [session],

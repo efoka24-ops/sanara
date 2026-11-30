@@ -95,6 +95,51 @@ export class OfflineAccounts {
     return stored ? matches(pin, stored) : false;
   }
 
+  /** A7 hors ligne : membres connus de ce poste ayant un PIN. */
+  withPin(): { id: string; name: string; role: string }[] {
+    const limit = new Date(this.now().getTime() - VALID_DAYS * 86_400_000).toISOString();
+    const rows = this.db
+      .prepare(
+        'SELECT email, profile_json FROM offline_accounts WHERE pin_hash IS NOT NULL AND last_online_at >= ? ORDER BY email',
+      )
+      .all(limit) as { email: string; profile_json: string }[];
+    return rows.map((r) => {
+      const p = JSON.parse(r.profile_json) as Profile;
+      return { id: p.id, name: r.email.split('@')[0]!, role: p.role };
+    });
+  }
+
+  /** A7 hors ligne : connexion par PIN, avec le même verrouillage que le mot de passe. */
+  pinSignIn(
+    id: string,
+    pin: string,
+  ): { email: string; profile: Profile } | 'unknown' | 'wrong' | 'locked' {
+    const all = this.db.prepare('SELECT email, profile_json FROM offline_accounts').all() as {
+      email: string;
+      profile_json: string;
+    }[];
+    const email = all.find((r) => (JSON.parse(r.profile_json) as Profile).id === id)?.email;
+    const row = email ? this.row(email) : undefined;
+    const limit = this.now().getTime() - VALID_DAYS * 86_400_000;
+    if (!email || !row?.pin_hash || Date.parse(row.last_online_at) < limit) return 'unknown';
+    if (row.locked_until && row.locked_until > this.now().toISOString()) return 'locked';
+    if (!matches(pin, row.pin_hash)) {
+      const failures = row.failures + 1;
+      const until =
+        failures >= MAX_FAILURES
+          ? new Date(this.now().getTime() + LOCK_MINUTES * 60_000).toISOString()
+          : null;
+      this.db
+        .prepare('UPDATE offline_accounts SET failures = ?, locked_until = ? WHERE email = ?')
+        .run(until ? 0 : failures, until, email);
+      return 'wrong';
+    }
+    this.db
+      .prepare('UPDATE offline_accounts SET failures = 0, locked_until = NULL WHERE email = ?')
+      .run(email);
+    return { email, profile: JSON.parse(row.profile_json) as Profile };
+  }
+
   private row(email: string): Row | undefined {
     return this.db.prepare('SELECT * FROM offline_accounts WHERE email = ?').get(key(email)) as
       Row | undefined;

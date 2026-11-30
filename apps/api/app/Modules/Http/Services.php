@@ -69,6 +69,7 @@ final class Services
     public readonly \Sanara\Modules\Security\PasswordResetService $passwordReset;
     public readonly \Sanara\Modules\Security\SessionService $sessions;
     public readonly \Sanara\Modules\Security\PinService $pin;
+    public readonly \Sanara\Modules\Security\StationService $stations;
     public readonly PublicPharmacyService $publicPharmacies;
     public readonly \Sanara\Modules\Applications\PublicPharmacyProjection $publicProjection;
     public readonly CaptchaVerifier $captcha;
@@ -108,6 +109,7 @@ final class Services
         $this->passwordReset = new \Sanara\Modules\Security\PasswordResetService($db, $clock, $hasher, $this->jobs, $config->appUrl);
         $this->sessions = new \Sanara\Modules\Security\SessionService($db, $clock);
         $this->pin = new \Sanara\Modules\Security\PinService($db, $hasher);
+        $this->stations = new \Sanara\Modules\Security\StationService($db, $clock, $this->pin, $this->auth);
         $this->captcha = new CaptchaVerifier($config->captchaEnabled);
         $this->tenant = new TenantContext();
         $this->storage = $storage ?? new EncryptedStorage(

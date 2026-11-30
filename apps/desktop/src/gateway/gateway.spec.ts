@@ -50,6 +50,13 @@ function fakeServer() {
       return json(tokens());
     }
     if (route === '/auth/mfa/verify') return json(tokens());
+    if (route === '/auth/station/staff') {
+      return json({ pharmacy: 'P', staff: [{ id: 'u-cashier', name: 'Awa', role: 'cashier' }] });
+    }
+    if (route === '/auth/pin-login') {
+      if (body.pin !== '2468') return json({ error: { code: 'invalid_credentials' } }, 401);
+      return json(tokens());
+    }
     if (route === '/auth/refresh') {
       state.refreshes++;
       return json(tokens());
@@ -501,5 +508,36 @@ describe('caisse du poste', () => {
       204,
     );
     expect((await call('GET', '/app/pos/held', undefined, access)).body.items).toEqual([]);
+  });
+});
+
+describe('connexion par code PIN (A7)', () => {
+  const pinLogin = (pin: string) =>
+    call('POST', '/auth/pin-login', { station_token: 'st', user_id: 'u-cashier', pin });
+
+  it('relaie le PIN au serveur et ouvre une session locale', async () => {
+    const staff = await call('POST', '/auth/station/staff', { station_token: 'st' });
+    expect(staff.body).toMatchObject({ staff: [{ id: 'u-cashier', name: 'Awa' }] });
+    const r = await pinLogin('2468');
+    await gateway.idle();
+    expect(r.status).toBe(200);
+    expect(r.body.access).toMatch(/^local\./);
+    expect(JSON.stringify(r.body)).not.toContain('srv-');
+    expect((await call('GET', '/auth/me', undefined, r.body.access)).body.role).toBe('cashier');
+    expect((await pinLogin('0000')).status).toBe(401);
+  });
+
+  it('accepte le PIN sans réseau pour un membre déjà connecté sur ce poste', async () => {
+    const { access } = (await signIn()).body;
+    await call('PUT', '/auth/pin', { pin: '2468' }, access);
+    server.state.down = true;
+    const staff = await call('POST', '/auth/station/staff', { station_token: 'st' });
+    expect(staff.body).toMatchObject({ staff: [{ id: 'u-cashier', name: 'c', role: 'cashier' }] });
+    expect((await pinLogin('1111')).body.error.code).toBe('invalid_credentials');
+    const r = await pinLogin('2468');
+    expect(r.status).toBe(200);
+    expect((await call('GET', '/auth/me', undefined, r.body.access)).body.role).toBe('cashier');
+    for (let i = 0; i < 5; i++) await pinLogin('1111');
+    expect((await pinLogin('2468')).body.error.code).toBe('account_locked');
   });
 });

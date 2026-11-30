@@ -219,6 +219,36 @@ a.sa-btn {
   text-decoration: none;
   display: block;
 }
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+/* A7 : bascule E-mail / Code PIN caisse. */
+.seg {
+  display: flex;
+  background: var(--sa-bg);
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+}
+.seg__item {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  border-radius: 9px;
+  padding: 9px 12px;
+  font: 600 14px var(--sa-font-body, inherit);
+  color: var(--sa-muted);
+  cursor: pointer;
+}
+.seg__item--on {
+  background: var(--sa-surface);
+  color: var(--sa-green-900);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
 .tabs {
   display: flex;
   gap: 8px;
@@ -547,6 +577,10 @@ fieldset.panel {
   text-align: left;
   font: inherit;
   cursor: pointer;
+}
+.sidebar--light .sidebar__signout {
+  margin-top: auto;
+  color: var(--sa-muted);
 }
 .tiles {
   display: grid;

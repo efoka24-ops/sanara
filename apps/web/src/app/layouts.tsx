@@ -83,7 +83,7 @@ export function PublicLayout() {
 /** Barre latérale blanche, entrée active en vert clair ; entrées filtrées par permission. */
 export function PharmacyLayout() {
   const { t } = useT();
-  const { can } = useSession();
+  const { can, signOut } = useSession();
   return (
     <div className="layout layout--pharmacy">
       <aside className="sidebar sidebar--light">
@@ -101,6 +101,9 @@ export function PharmacyLayout() {
           ))}
         </nav>
         {can('requests.process') && <Presence />}
+        <button className="sidebar__item sidebar__signout" onClick={signOut}>
+          {t('adm.nav.signout')}
+        </button>
       </aside>
       <main>
         <SubscriptionBanner />

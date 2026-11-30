@@ -73,6 +73,7 @@ interface Body {
   mfa_token?: string;
   refresh?: string;
   pin?: string;
+  user_id?: string;
   name?: string;
   station?: string;
   opening_float?: number;
@@ -221,6 +222,8 @@ export class Gateway {
       }
       if (route === '/auth/login') return await this.login(body(), text);
       if (route === '/auth/mfa/verify') return await this.verifyMfa(body(), text);
+      if (route === '/auth/station/staff') return await this.stationStaff(text);
+      if (route === '/auth/pin-login') return await this.pinLogin(body(), text);
 
       const bearer = (request.headers.get('Authorization') ?? '').replace(/^Bearer /, '');
       if (route === '/auth/refresh') {
@@ -332,6 +335,52 @@ export class Gateway {
       return json(data);
     }
     return this.signedIn(email, password, data);
+  }
+
+  /** A7 : équipe du poste reconnu ; sans réseau, les membres déjà connectés ici avec un PIN. */
+  private async stationStaff(text: string): Promise<Response> {
+    try {
+      const r = await this.send('/auth/station/staff', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: text,
+      });
+      return json(await r.json(), r.status);
+    } catch (e) {
+      if (!(e instanceof Offline)) throw e;
+      return json({ pharmacy: '', staff: this.accounts.withPin() });
+    }
+  }
+
+  /** A7 : connexion par PIN, vérifiée par le serveur, ou par ce poste sans réseau. */
+  private async pinLogin(body: Body, text: string): Promise<Response> {
+    const pin = String(body.pin ?? '');
+    let response: Response;
+    try {
+      response = await this.send('/auth/pin-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: text,
+      });
+    } catch (e) {
+      if (!(e instanceof Offline)) throw e;
+      const result = this.accounts.pinSignIn(String(body.user_id ?? ''), pin);
+      if (result === 'unknown') return fail('offline', 503);
+      if (result === 'wrong') return fail('invalid_credentials', 401);
+      if (result === 'locked') return fail('account_locked', 423);
+      return this.start({
+        email: result.email,
+        password: null,
+        profile: result.profile,
+        server: null,
+      });
+    }
+    const data = (await response.json()) as Auth & { user?: { email?: string } };
+    if (!response.ok) return json(data, response.status);
+    const email = String(data.user?.email ?? '');
+    const reply = await this.signedIn(email, null, data);
+    this.accounts.setPin(email, pin);
+    return reply;
   }
 
   private async verifyMfa(body: Body, text: string): Promise<Response> {

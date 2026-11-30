@@ -71,6 +71,21 @@ final class AuthService
         return $this->tokens($user, $claims['dev'] ?? null, $claims['lbl'] ?? null, false);
     }
 
+    /**
+     * Session ouverte par un autre moyen déjà vérifié (PIN sur un poste reconnu, T285).
+     *
+     * @param array<string, mixed> $user
+     * @return array{access: string, refresh: string, user: array<string, mixed>}
+     */
+    public function sessionFor(array $user, ?string $label): array
+    {
+        if ($this->users->tenantSuspended($user['tenant_id'] ?? null)) {
+            throw new AuthException('tenant_suspended', 403);
+        }
+        $this->users->resetFailures((string) $user['id']);
+        return $this->tokens($user, null, $label, false);
+    }
+
     /** @return array{access: string, refresh: string} */
     public function refresh(string $token): array
     {

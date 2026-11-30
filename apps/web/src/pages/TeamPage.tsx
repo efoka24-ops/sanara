@@ -4,9 +4,16 @@ import { isTeamPermissionChecked } from '@sanara/shared';
 import { Badge, Button, Field, Modal, Switch, Table, useToast } from '@sanara/ui';
 import { api, ApiError } from '../api/client';
 
+interface Station {
+  id: string;
+  label: string;
+  created_at: string;
+  last_used_at: string | null;
+}
 interface Member {
   id: string;
   email: string;
+  display_name: string | null;
   phone: string | null;
   role_code: string;
   status: string;
@@ -28,8 +35,12 @@ export function TeamPage() {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ name: '', email: '', phone: '', role: 'cashier' });
   const [err, setErr] = useState<Record<string, string>>({});
+  const [stations, setStations] = useState<Station[]>([]);
   const load = () =>
-    api<{ members: Member[] }>('GET', '/app/team').then((r) => setMembers(r.members));
+    Promise.all([
+      api<{ members: Member[] }>('GET', '/app/team').then((r) => setMembers(r.members)),
+      api<{ stations: Station[] }>('GET', '/app/stations').then((r) => setStations(r.stations)),
+    ]);
   useEffect(() => {
     void load();
   }, []);
@@ -71,7 +82,16 @@ export function TeamPage() {
         rowKey={(m: Member) => m.id}
         rows={members}
         columns={[
-          { key: 'e', header: t('team.email'), render: (m) => <b>{m.email}</b> },
+          {
+            key: 'e',
+            header: t('team.email'),
+            render: (m) => (
+              <>
+                <b>{m.email}</b>
+                {m.display_name && <div className="muted">{m.display_name}</div>}
+              </>
+            ),
+          },
           {
             key: 'r',
             header: t('team.role'),
@@ -147,6 +167,37 @@ export function TeamPage() {
           },
         ]}
       />
+      <section className="panel" aria-labelledby="stations-title">
+        <h2 id="stations-title">{t('team.stations')}</h2>
+        <p className="muted">{t('team.stationsHint')}</p>
+        {stations.length === 0 ? (
+          <p>{t('team.stationsNone')}</p>
+        ) : (
+          <ul className="plain-list">
+            {stations.map((s) => (
+              <li key={s.id} className="row">
+                <span>
+                  <b>{s.label}</b>
+                  <span className="muted">
+                    {' '}
+                    · {t('team.stationLastUsed')} :{' '}
+                    {new Date(
+                      (s.last_used_at ?? s.created_at).replace(' ', 'T') + 'Z',
+                    ).toLocaleString()}
+                  </span>
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => run(api('POST', `/app/stations/${s.id}/revoke`))}
+                >
+                  {t('team.stationForget')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       {open && (
         <Modal title={t('team.add')} onClose={() => setOpen(false)}>
           <div className="stack">

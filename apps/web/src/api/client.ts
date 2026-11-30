@@ -17,6 +17,18 @@ export const setTokens = (a: string | null, r: string | null) => {
   refreshToken = r;
 };
 
+/** Déconnexion : le jeton de renouvellement est révoqué côté serveur (poste partagé, A7). */
+export async function logout(): Promise<void> {
+  const r = refreshToken;
+  setTokens(null, null);
+  if (!r) return;
+  await fetch(`${BASE}/auth/logout`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: rawJson({ refresh: r }),
+  }).catch(() => undefined);
+}
+
 /** JSON.stringify en évitant tout \uXXXX : caractères de contrôle seulement échappés, le reste reste brut. */
 export function rawJson(value: unknown): string {
   return JSON.stringify(value);

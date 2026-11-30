@@ -133,7 +133,26 @@ final class Routes
                 $limit($q, 'pin', 30, 60);
                 return $json($r, ['valid' => $s->pin->verify((string) $q->getAttribute('userId'), (string) ($body($q)['pin'] ?? ''))]);
             });
+            // A7 : « Se souvenir de ce poste » ; le PIN de caisse suffira ensuite pour se connecter ici.
+            $g->post('/station', function (Request $q, Response $r) use ($s, $json, $body) {
+                $tenant = $q->getAttribute('tenantId');
+                if ($tenant === null || $tenant === '') {
+                    throw new \Sanara\Common\Errors\ApiException('forbidden', 403);
+                }
+                return $json($r, ['station_token' => $s->stations->remember((string) $tenant, (string) $q->getAttribute('userId'), (string) ($body($q)['label'] ?? ''))], 201);
+            });
         })->add(new AuthMiddleware($s->jwt, $s->tenant));
+
+        // --- Connexion par code PIN de caisse sur un poste reconnu (A7, T285) ---
+        $app->post('/auth/station/staff', function (Request $req, Response $res) use ($s, $json, $body, $limit) {
+            $limit($req, 'station-staff', 60, 60);
+            return $json($res, $s->stations->staff((string) ($body($req)['station_token'] ?? '')));
+        });
+        $app->post('/auth/pin-login', function (Request $req, Response $res) use ($s, $json, $body, $limit) {
+            $limit($req, 'pin-login', $s->config->env === 'testing' ? 1000 : 20, 60);
+            $b = $body($req);
+            return $json($res, $s->stations->login((string) ($b['station_token'] ?? ''), (string) ($b['user_id'] ?? ''), (string) ($b['pin'] ?? '')));
+        });
 
         // --- Activation (US3) ---
         $app->get('/public/activation/{token}', function (Request $req, Response $res, array $a) use ($s, $json) {
@@ -693,6 +712,11 @@ final class Routes
             $g->post('/generic-groups', fn (Request $q, Response $r) => $json($r, ['id' => $s->catalog->createGroup((string) ($body($q)['name'] ?? ''))], 201))->add($perm('products.write'));
 
             $g->get('/team', fn (Request $q, Response $r) => $json($r, ['members' => $s->team->members($tenantId($q))]))->add($perm('team.manage'));
+            $g->get('/stations', fn (Request $q, Response $r) => $json($r, ['stations' => $s->stations->list($tenantId($q))]))->add($perm('team.manage'));
+            $g->post('/stations/{id}/revoke', function (Request $q, Response $r, array $a) use ($s, $tenantId, $actor) {
+                $s->stations->revoke($tenantId($q), $actor($q), $a['id']);
+                return $r->withStatus(204);
+            })->add($perm('team.manage'));
             $g->post('/team', function (Request $q, Response $r) use ($s, $body, $json, $tenantId, $actor) {
                 return $json($r, ['id' => $s->team->invite($tenantId($q), $actor($q), $body($q))], 201);
             })->add($perm('team.manage'));

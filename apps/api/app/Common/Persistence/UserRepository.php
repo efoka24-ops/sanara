@@ -20,7 +20,7 @@ final class UserRepository
         $now = $this->clock->stamp();
         $this->db->insert('users', [
             'id' => $id, 'tenant_id' => $u['tenant_id'] ?? null, 'role_code' => $u['role_code'], 'email' => strtolower((string) $u['email']),
-            'phone' => $u['phone'] ?? null, 'password_hash' => $u['password_hash'], 'status' => $u['status'] ?? 'active',
+            'phone' => $u['phone'] ?? null, 'display_name' => $u['display_name'] ?? null, 'password_hash' => $u['password_hash'], 'status' => $u['status'] ?? 'active',
             'locale' => $u['locale'] ?? 'fr', 'failed_attempts' => 0, 'created_at' => $now, 'updated_at' => $now,
         ]);
         return $id;
