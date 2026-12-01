@@ -16,3 +16,9 @@ export {
   type HumanReason,
   type RegulatoryStatus,
 } from './autonomy';
+export {
+  AUTO_QUOTABLE_STATUSES,
+  canAutoQuote,
+  guardMatches,
+  type GuardedMatch,
+} from './guardrails';
