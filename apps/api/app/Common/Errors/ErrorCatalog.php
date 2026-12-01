@@ -16,6 +16,7 @@ final class ErrorCatalog
         'insufficient_stock' => ['Stock insuffisant.', 'Insufficient stock.'],
         'discount_needs_approval' => ['Cette remise dépasse le plafond : validation d’un responsable requise.', 'This discount exceeds the cap: manager approval required.'],
         'prescription_required' => ['Produit réglementé : ordonnance et pharmacien délivrant requis.', 'Regulated product: prescription and dispensing pharmacist required.'],
+        'regulated_validation_required' => ['Produit réglementé : confirmez explicitement cette ligne avant de l’ajouter au devis.', 'Regulated product: explicitly confirm this line before adding it to the quote.'],
         'cash_session_required' => ['Ouvrez votre caisse avant de vendre.', 'Open your cash register before selling.'],
         'cash_session_stale' => ['Clôturez la caisse du jour précédent avant de vendre.', 'Close the previous day cash session before selling.'],
         'cash_session_open' => ['Une caisse est déjà ouverte pour vous.', 'A cash session is already open for you.'],

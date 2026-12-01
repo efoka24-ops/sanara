@@ -103,9 +103,9 @@ final class PatientRequestHttpTest extends TestCase
         return $body;
     }
 
-    private function product(string $name = 'Paracétamol 500', int $price = 1000, int $stock = 10): string
+    private function product(string $name = 'Paracétamol 500', int $price = 1000, int $stock = 10, string $status = 'free'): string
     {
-        $id = $this->call('POST', '/app/products', ['name' => $name, 'regulatory_status' => 'free', 'sale_price' => $price, 'purchase_price' => 600, 'vat_bp' => 0], 'owner')[1]['id'];
+        $id = $this->call('POST', '/app/products', ['name' => $name, 'regulatory_status' => $status, 'sale_price' => $price, 'purchase_price' => 600, 'vat_bp' => 0], 'owner')[1]['id'];
         if ($stock > 0) {
             $this->assertSame(201, $this->call('POST', '/app/stock/receipts', ['product_id' => $id, 'lot_number' => 'L1', 'expiry' => '2030-01-01', 'quantity' => $stock, 'unit_cost' => 600], 'owner')[0]);
         }
@@ -259,6 +259,30 @@ final class PatientRequestHttpTest extends TestCase
         $this->assertSame('expired', $this->follow($code)['status']);
         $this->call('POST', "/app/requests/$other/take", [], 'pharmacist');
         $this->assertSame(201, $this->call('POST', "/app/requests/$other/quote", ['lines' => [['product_id' => $p, 'quantity' => 7]]], 'pharmacist')[0]);
+    }
+
+    /** T165 : un produit stupéfiant ou de liste n'entre jamais dans un devis sans un geste explicite. */
+    public function testRegulatedProductsNeverEnterAQuoteWithoutExplicitPharmacistAck(): void
+    {
+        $narcotic = $this->product('Morphine 10 mg', 1500, 10, 'narcotic');
+        $free = $this->product('Paracétamol 500', 1000, 10);
+        $this->send();
+        $id = $this->queued();
+        $this->assertSame(204, $this->call('POST', "/app/requests/$id/take", [], 'pharmacist')[0]);
+
+        // Sans accord explicite sur la ligne réglementée : refusé, et rien n'est enregistré.
+        [$status, $body] = $this->call('POST', "/app/requests/$id/quote", [
+            'lines' => [['product_id' => $narcotic, 'quantity' => 1], ['product_id' => $free, 'quantity' => 1]],
+        ], 'pharmacist');
+        $this->assertSame([422, 'regulated_validation_required'], [$status, $body['error']['code']]);
+        $this->assertSame(0, (int) $this->db->one('SELECT COUNT(*) n FROM quotes')['n']);
+        $this->assertSame(0, (int) $this->db->one('SELECT COUNT(*) n FROM quote_lines')['n'], 'rien n’est enregistré même pour la ligne libre');
+
+        // Avec l'accord explicite sur cette ligne précise : le devis est créé normalement.
+        [$status, $body] = $this->call('POST', "/app/requests/$id/quote", [
+            'lines' => [['product_id' => $narcotic, 'quantity' => 1, 'regulated_ack' => true], ['product_id' => $free, 'quantity' => 1]],
+        ], 'pharmacist');
+        $this->assertSame(201, $status, json_encode($body));
     }
 
     public function testThePatientAcceptsPartOfTheQuoteAndCollectsWithACode(): void

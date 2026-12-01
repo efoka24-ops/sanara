@@ -390,6 +390,7 @@
   "err.insufficient_stock": "Stock insuffisant.",
   "err.discount_needs_approval": "Cette remise doit être validée par un responsable.",
   "err.prescription_required": "Ordonnance et pharmacien délivrant requis.",
+  "err.regulated_validation_required": "Produit réglementé : confirmez cette ligne avant de l’ajouter au devis.",
   "err.cash_session_required": "Ouvrez d’abord votre caisse.",
   "err.cash_session_stale": "Clôturez la caisse du jour précédent.",
   "err.cash_session_open": "Une caisse est déjà ouverte.",

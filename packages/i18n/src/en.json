@@ -390,6 +390,7 @@
   "err.insufficient_stock": "Insufficient stock.",
   "err.discount_needs_approval": "This discount must be approved by a manager.",
   "err.prescription_required": "Prescription and dispensing pharmacist required.",
+  "err.regulated_validation_required": "Regulated product: confirm this line before adding it to the quote.",
   "err.cash_session_required": "Open your register first.",
   "err.cash_session_stale": "Close the previous day register.",
   "err.cash_session_open": "A register is already open.",

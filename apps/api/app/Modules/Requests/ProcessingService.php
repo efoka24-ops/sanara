@@ -9,6 +9,7 @@ use Sanara\Common\Persistence\Db;
 use Sanara\Common\Storage\EncryptedStorage;
 use Sanara\Common\Tenancy\TenantDb;
 use Sanara\Common\Ulid;
+use Sanara\Modules\Catalog\ProductPolicy;
 use Sanara\Modules\Notifications\Sms\SmsProvider;
 use Sanara\Modules\Notifications\Sms\SmsTemplates;
 use Sanara\Modules\Stock\StockService;
@@ -188,6 +189,11 @@ final class ProcessingService
                 } else {
                     $p = $this->tdb->select('products', ['id' => $productId], null, 1)[0] ?? throw new ApiException('not_found', 404);
                     $label = (string) $p['name'];
+                    // Constitution I : un produit réglementé n'entre jamais dans un devis sans un geste
+                    // explicite du pharmacien sur CETTE ligne, à aucun niveau d'autonomie.
+                    if (!ProductPolicy::autoQuoteAllowed((string) $p['regulatory_status']) && ($line['regulated_ack'] ?? null) !== true) {
+                        throw new ApiException('regulated_validation_required', 422, ['fields' => ["lines.$position.regulated_ack" => 'required'], 'product_id' => $productId]);
+                    }
                     $available = ($line['available'] ?? true) !== false;
                     if ($available) {
                         if ((int) $p['active'] !== 1) {
