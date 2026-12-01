@@ -233,6 +233,30 @@ final class PublicPharmacyService
         }, $rows);
     }
 
+    /**
+     * T147 : référentiel géographique officiel (région puis départements), indépendant des pharmacies déjà
+     * publiées. Sert à proposer une région même avant qu'une pharmacie n'y soit publiée.
+     *
+     * @return list<array{region: string, departments: list<string>}>
+     */
+    public function regions(string $countryCode = ''): array
+    {
+        $code = $countryCode !== '' ? $countryCode : (string) ($this->db->one("SELECT code FROM countries WHERE status = 'active' ORDER BY code LIMIT 1")['code'] ?? '');
+        if ($code === '') {
+            return [];
+        }
+        $row = $this->db->one('SELECT config_value FROM country_configs WHERE country_code = ? AND config_key = ?', [$code, 'geography']);
+        if ($row === null) {
+            return [];
+        }
+        $tree = json_decode((string) $row['config_value'], true) ?? [];
+        $out = [];
+        foreach ($tree as $region => $departments) {
+            $out[] = ['region' => (string) $region, 'departments' => array_values((array) $departments)];
+        }
+        return $out;
+    }
+
     /** @return array{0: float, 1: float}|null */
     private function position(string $lat, string $lng): ?array
     {

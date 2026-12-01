@@ -35,7 +35,29 @@ final class Seeder
                 'timezone' => 'Africa/Douala', 'default_locale' => 'fr', 'dial_code' => '+237', 'status' => 'active',
             ]);
         }
+        // T147 : référentiel géographique officiel (régions puis départements), indépendant des pharmacies
+        // déjà publiées. Fait partie de la définition du pays, pas des réglages modifiables par le super admin.
+        if ($db->one('SELECT id FROM country_configs WHERE country_code = ? AND config_key = ?', ['CM', 'geography']) === null) {
+            $db->insert('country_configs', [
+                'id' => \Sanara\Common\Ulid::generate(), 'country_code' => 'CM', 'config_key' => 'geography',
+                'config_value' => json_encode(self::CAMEROON_GEOGRAPHY, JSON_UNESCAPED_UNICODE),
+            ]);
+        }
     }
+
+    /** Les 10 régions du Cameroun et leurs départements officiels. */
+    private const CAMEROON_GEOGRAPHY = [
+        'Adamaoua' => ['Djérem', 'Faro-et-Déo', 'Mayo-Banyo', 'Mbéré', 'Vina'],
+        'Centre' => ['Haute-Sanaga', 'Lekié', 'Mbam-et-Inoubou', 'Mbam-et-Kim', 'Méfou-et-Akono', 'Méfou-et-Afamba', 'Mfoundi', 'Nyong-et-Kéllé', 'Nyong-et-Mfoumou', "Nyong-et-So'o"],
+        'Est' => ['Boumba-et-Ngoko', 'Haut-Nyong', 'Kadey', 'Lom-et-Djérem'],
+        'Extrême-Nord' => ['Diamaré', 'Logone-et-Chari', 'Mayo-Danay', 'Mayo-Kani', 'Mayo-Sava', 'Mayo-Tsanaga'],
+        'Littoral' => ['Moungo', 'Nkam', 'Sanaga-Maritime', 'Wouri'],
+        'Nord' => ['Bénoué', 'Faro', 'Mayo-Louti', 'Mayo-Rey'],
+        'Nord-Ouest' => ['Boyo', 'Bui', 'Donga-Mantung', 'Menchum', 'Mezam', 'Momo', 'Ngo-Ketunjia'],
+        'Ouest' => ['Bamboutos', 'Haut-Nkam', 'Hauts-Plateaux', 'Koung-Khi', 'Menoua', 'Mifi', 'Ndé', 'Noun'],
+        'Sud' => ['Dja-et-Lobo', 'Mvila', 'Océan', 'Vallée-du-Ntem'],
+        'Sud-Ouest' => ['Fako', 'Koupé-Manengouba', 'Lebialem', 'Manyu', 'Meme', 'Ndian'],
+    ];
 
     /** Configuration du Cameroun (autorité, pièces exigées, conservation) et formules de départ, modifiables ensuite par le super admin. */
     public static function platformDefaults(Db $db): void

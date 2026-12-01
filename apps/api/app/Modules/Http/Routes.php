@@ -240,6 +240,10 @@ final class Routes
         $app->get('/public/status', fn (Request $req, Response $res) => $json($res, ['maintenance' => $s->platform->on('maintenance'), 'desktop_version' => $s->platform->get('desktop_version')]));
         $app->get('/public/insurances', fn (Request $req, Response $res) => $revalidated($req, $res, ['items' => $s->publicPharmacies->insurances()]));
         $app->get('/public/geo', fn (Request $req, Response $res) => $revalidated($req, $res, ['items' => $s->publicPharmacies->places()]));
+        $app->get('/public/geo/regions', function (Request $req, Response $res) use ($s, $revalidated) {
+            $country = (string) ($req->getQueryParams()['country'] ?? '');
+            return $revalidated($req, $res, ['items' => $s->publicPharmacies->regions($country)]);
+        });
 
         // --- Demandes patients (US21, US23, US26) : sans compte, protégées par le code de suivi ---
         $app->post('/public/pharmacies/{id}/requests', function (Request $req, Response $res, array $a) use ($s, $json, $limit, $body) {

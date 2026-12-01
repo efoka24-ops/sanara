@@ -1,7 +1,7 @@
 import { useT } from '@sanara/i18n';
-import { distinct, type Place } from '../lib/publicSearch';
+import { distinct, useRegions, type Place } from '../lib/publicSearch';
 
-/** T147 : région puis département, limités aux lieux où une pharmacie est publiée. */
+/** T147 : région puis département, régions officielles d'abord, complétées par les pharmacies publiées. */
 export function PlaceSelects({
   places,
   region,
@@ -14,10 +14,13 @@ export function PlaceSelects({
   onChange: (region: string, department: string) => void;
 }) {
   const { t } = useT();
-  const regions = distinct(places.map((p) => p.region));
-  const departments = distinct(
-    places.filter((p) => !region || p.region === region).map((p) => p.department),
-  );
+  const reference = useRegions();
+  const regions = distinct([...reference.map((r) => r.region), ...places.map((p) => p.region)]);
+  const officialDepartments = reference.find((r) => r.region === region)?.departments ?? [];
+  const departments = distinct([
+    ...officialDepartments,
+    ...places.filter((p) => !region || p.region === region).map((p) => p.department),
+  ]);
   // Une valeur venue de l'adresse reste affichée tant que la liste n'est pas arrivée.
   const withValue = (list: string[], value: string) =>
     value && !list.includes(value) ? [value, ...list] : list;

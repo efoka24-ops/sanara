@@ -154,5 +154,25 @@ export function usePlaces(): Place[] {
   return places;
 }
 
+export interface RegionReference {
+  region: string;
+  departments: string[];
+}
+
+/** T147 : référentiel officiel région puis département, même sans pharmacie publiée sur place. */
+export function useRegions(): RegionReference[] {
+  const [regions, setRegions] = useState<RegionReference[]>([]);
+  useEffect(() => {
+    let live = true;
+    api<{ items: RegionReference[] }>('GET', '/public/geo/regions')
+      .then((r) => live && setRegions(r.items))
+      .catch(() => undefined); // les listes dérivées des pharmacies restent disponibles
+    return () => {
+      live = false;
+    };
+  }, []);
+  return regions;
+}
+
 export const distinct = (values: Array<string | null>): string[] =>
   [...new Set(values.filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b));
