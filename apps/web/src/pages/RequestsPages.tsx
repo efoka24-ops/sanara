@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useT } from '@sanara/i18n';
+import { canAutoQuote } from '@sanara/assistant';
 import { Badge, Button, Field, Modal, Table, useToast } from '@sanara/ui';
 import { accessHeader, api, ApiError } from '../api/client';
 import { useDesktop } from '../app/desktop';
@@ -62,6 +63,8 @@ interface Draft {
   read_confidence: number | null;
   replaces?: string;
   available: boolean;
+  /** T165 : geste explicite du pharmacien confirmant un produit réglementé (narcotique, liste I/II). */
+  regulatedAck?: boolean;
 }
 
 const TONE: Record<string, 'ok' | 'wait' | 'danger' | 'neutral'> = {
@@ -320,6 +323,11 @@ function RequestDetail() {
   const [lines, setLines] = useState<Draft[]>([]);
   const [freeLabel, setFreeLabel] = useState('');
   const [cancelling, setCancelling] = useState<string | null>(null);
+  // T165 : un produit réglementé ne rejoint jamais le devis sans ce geste de confirmation séparé.
+  const [pendingRegulated, setPendingRegulated] = useState<{
+    draft: Draft;
+    proposal?: Proposal;
+  } | null>(null);
   const [page, setPage] = useState(0);
   const [learned, setLearned] = useState<LearnedState | null>(null);
   const [quota, setQuota] = useState<{ limit: number | null; used: number } | null>(null);
@@ -377,9 +385,24 @@ function RequestDetail() {
     }
   }
 
+  /** Ajoute une ligne au devis, sauf produit réglementé : il attend d'abord une confirmation séparée. */
+  function addDraftLine(draft: Draft, proposal?: Proposal) {
+    if (draft.product && !canAutoQuote(draft.product.regulatory_status)) {
+      setPendingRegulated({ draft, proposal });
+      return;
+    }
+    commitLine(draft, proposal);
+  }
+
+  function commitLine(draft: Draft, proposal?: Proposal) {
+    setLines((ls) => [...ls, draft]);
+    if (proposal) {
+      setReader((r) => ({ ...r, proposals: r.proposals?.filter((x) => x !== proposal) ?? null }));
+    }
+  }
+
   function propose(p: Proposal, chosen: ProductLite | null) {
-    setLines((ls) => [
-      ...ls,
+    addDraftLine(
       {
         product: chosen,
         label: chosen?.name ?? p.line.name,
@@ -388,8 +411,8 @@ function RequestDetail() {
         read_confidence: p.line.confidence,
         available: chosen !== null,
       },
-    ]);
-    setReader((r) => ({ ...r, proposals: r.proposals?.filter((x) => x !== p) ?? null }));
+      p,
+    );
   }
 
   const load = () =>
@@ -580,6 +603,7 @@ function RequestDetail() {
                         >
                           {m.product.name} · {m.score} %
                           {m.learned ? ` · ${t('reader.learned')}` : ''}
+                          {m.requiresPharmacistValidation ? ` · ${t('pos.regulated')}` : ''}
                         </button>
                       ))}
                       <button type="button" className="link" onClick={() => propose(p, null)}>
@@ -593,17 +617,14 @@ function RequestDetail() {
               <ProductSearch
                 label={t('req.addProduct')}
                 onPick={(p) =>
-                  setLines((ls) => [
-                    ...ls,
-                    {
-                      product: p,
-                      label: p.name,
-                      quantity: 1,
-                      read_text: '',
-                      read_confidence: null,
-                      available: true,
-                    },
-                  ])
+                  addDraftLine({
+                    product: p,
+                    label: p.name,
+                    quantity: 1,
+                    read_text: '',
+                    read_confidence: null,
+                    available: true,
+                  })
                 }
               />
               <form
@@ -716,6 +737,7 @@ function RequestDetail() {
                         read_text: l.read_text || undefined,
                         read_confidence: l.read_confidence ?? undefined,
                         replaces: l.replaces || undefined,
+                        regulated_ack: l.regulatedAck || undefined,
                       })),
                     },
                     t('req.quoteSent'),
@@ -814,6 +836,29 @@ function RequestDetail() {
                 }
               >
                 {t('req.cancel')}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {pendingRegulated && (
+        <Modal title={t('req.regulatedTitle')} onClose={() => setPendingRegulated(null)}>
+          <div className="stack">
+            <p role="alert">{t('req.regulatedBody', { name: pendingRegulated.draft.label })}</p>
+            <div className="actions">
+              <Button variant="secondary" onClick={() => setPendingRegulated(null)}>
+                {t('common.cancel')}
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  const { draft, proposal } = pendingRegulated;
+                  commitLine({ ...draft, regulatedAck: true }, proposal);
+                  setPendingRegulated(null);
+                }}
+              >
+                {t('req.regulatedConfirm')}
               </Button>
             </div>
           </div>

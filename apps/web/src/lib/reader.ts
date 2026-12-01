@@ -1,10 +1,11 @@
 import {
   createLocalProvider,
+  guardMatches,
   matchCatalogue,
   readText,
   type CatalogueItem,
+  type GuardedMatch,
   type LearnedLink,
-  type Match,
   type OcrEngine,
   type ReadLine,
   type Reading,
@@ -45,7 +46,8 @@ function loadEngine(onProgress: (ratio: number) => void): Promise<OcrEngine> {
 
 export interface Proposal {
   line: ReadLine;
-  matches: Match[];
+  // T165 : chaque proposition porte le drapeau "exige une validation pharmacien" (produit réglementé).
+  matches: GuardedMatch[];
 }
 
 export interface LearnedState {
@@ -72,7 +74,7 @@ export async function readPrescription(
         'GET',
         `/app/products?${new URLSearchParams({ q: term, limit: '8', picker: '1' })}`,
       ).catch(() => ({ items: [] as CatalogueItem[] }));
-      return { line, matches: matchCatalogue(line, found.items, 3, learned) };
+      return { line, matches: guardMatches(matchCatalogue(line, found.items, 3, learned)) };
     }),
   );
   return { reading, proposals };
