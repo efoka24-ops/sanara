@@ -4,6 +4,7 @@ import { useT } from '@sanara/i18n';
 import { Badge } from '@sanara/ui';
 import { api, ApiError } from '../api/client';
 import { Art } from '../app/BrandPanel';
+import { useDocumentMeta } from '../lib/seo';
 import {
   directionsLink,
   dutyLabel,
@@ -24,6 +25,12 @@ export function PublicPharmacyPage() {
   const { t, locale } = useT();
   const [sheet, setSheet] = useState<PublicSheet | null>(null);
   const [error, setError] = useState<'missing' | 'failed' | null>(null);
+  useDocumentMeta(
+    sheet ? sheet.pharmacy_name : t('pub.title'),
+    sheet
+      ? [sheet.address, sheet.district, sheet.city, sheet.region].filter(Boolean).join(' · ')
+      : undefined,
+  );
 
   useEffect(() => {
     let live = true;

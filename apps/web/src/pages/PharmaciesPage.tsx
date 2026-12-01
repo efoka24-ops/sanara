@@ -4,6 +4,7 @@ import { useT } from '@sanara/i18n';
 import { Badge, Button, Field } from '@sanara/ui';
 import { api } from '../api/client';
 import { PlaceSelects } from '../app/PlaceSelects';
+import { useDocumentMeta } from '../lib/seo';
 import {
   directionsLink,
   distanceLabel,
@@ -23,6 +24,7 @@ const PAGE = 50;
 /** US18 : recherche par nom, ville ou quartier, liste et carte, tri par distance. */
 export function PharmaciesPage() {
   const { t, locale } = useT();
+  useDocumentMeta(t('pub.title'), t('home.lead'));
   const [params, setParams] = useSearchParams();
   const q = params.get('q') ?? '';
   const region = params.get('region') ?? '';

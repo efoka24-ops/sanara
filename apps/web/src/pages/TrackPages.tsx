@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { useT } from '@sanara/i18n';
 import { Badge, Button } from '@sanara/ui';
 import { api, ApiError, readAsBase64 } from '../api/client';
+import { useDocumentMeta } from '../lib/seo';
 
 export function SentPage() {
   const { t } = useT();
@@ -38,6 +39,8 @@ const TONE = { pending: 'wait', needs_info: 'wait', approved: 'ok', rejected: 'd
 
 export function TrackPage() {
   const { t } = useT();
+  // T153 : page privée accessible par code secret, jamais indexée par un moteur de recherche.
+  useDocumentMeta(t('track.title'), undefined, true);
   const { code = '' } = useParams();
   const [s, setS] = useState<Status | 'missing' | null>(null);
   const load = () =>

@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Allow: /pharmacies
+Allow: /gardes
+Allow: /telecharger
+Disallow: /app/
+Disallow: /admin/
+Disallow: /connexion
+Disallow: /securite
+Disallow: /inscription
+Disallow: /activer/
+Disallow: /mot-de-passe-oublie
+Disallow: /reinitialiser/
+Disallow: /suivi/

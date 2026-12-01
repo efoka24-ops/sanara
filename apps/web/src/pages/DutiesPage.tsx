@@ -10,12 +10,14 @@ import {
   usePlaces,
   type SearchResult,
 } from '../lib/publicSearch';
+import { useDocumentMeta } from '../lib/seo';
 
 const PERIODS = ['tonight', 'week', 'weekend'];
 
 /** US19 : pharmacies de garde par ville et période (maquette P9). */
 export function DutiesPage() {
   const { t, locale } = useT();
+  useDocumentMeta(t('home.duties'), t('home.lead'));
   const [params, setParams] = useSearchParams();
   const city = params.get('city') ?? '';
   const asked = params.get('period') ?? '';

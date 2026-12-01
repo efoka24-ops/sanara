@@ -46,3 +46,15 @@ jobs:
         working-directory: apps/api
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+  lighthouse:
+    # T153 : budget de performance en 3G lente et SEO de base des pages publiques. Écrit le
+    # 2026-12-01, pas encore exécuté sur GitHub (pas d'accès réseau depuis ce poste de dev).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @sanara/web build
+      - run: npx --yes @lhci/cli@0.13.x autorun --config=apps/web/lighthouserc.json

@@ -5,6 +5,7 @@ import { Button } from '@sanara/ui';
 import { Art } from './app/BrandPanel';
 import { PlaceSelects } from './app/PlaceSelects';
 import { locate, usePlaces } from './lib/publicSearch';
+import { useDocumentMeta } from './lib/seo';
 
 type Health = { status: string; database?: { ok: boolean; version?: string } };
 
@@ -15,6 +16,7 @@ export function Home() {
   const { t } = useT();
   const navigate = useNavigate();
   const { hash } = useLocation();
+  useDocumentMeta(t('home.title'), t('home.lead'));
   const places = usePlaces();
   const [q, setQ] = useState('');
   const [region, setRegion] = useState('');

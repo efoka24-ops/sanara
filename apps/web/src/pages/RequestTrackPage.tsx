@@ -6,6 +6,7 @@ import { Badge, Button, Field, Modal } from '@sanara/ui';
 import { api } from '../api/client';
 import { money, useErrorText } from '../lib/common';
 import { statusLabel, telLink, type PublicPharmacy } from '../lib/publicSearch';
+import { useDocumentMeta } from '../lib/seo';
 import {
   MAX_TOTAL_BYTES,
   OPEN_STATUSES,
@@ -97,6 +98,8 @@ export function RequestTrackPage() {
   const arrival = useLocation().state as { sent?: boolean; limited?: boolean } | null;
   const sent = arrival?.sent === true;
   const { t, locale } = useT();
+  // T153 : page privée accessible par code secret, jamais indexée par un moteur de recherche.
+  useDocumentMeta(t('track.title'), undefined, true);
   const errText = useErrorText();
   const [view, setView] = useState<PatientView | null>(null);
   const [missing, setMissing] = useState(false);
