@@ -563,7 +563,19 @@ final class Routes
             })->add($perm('stock.write'));
             $g->get('/stock/products/{id}/lots', fn (Request $q, Response $r, array $a) => $json($r, ['items' => $s->stock->listLots($a['id'])]))->add($perm('stock.read'));
             $g->get('/stock/products/{id}/on-hand', fn (Request $q, Response $r, array $a) => $json($r, $s->stock->onHand($a['id'])))->add($perm('stock.read'));
-            $g->get('/stock/overview', fn (Request $q, Response $r) => $json($r, ['items' => $s->stock->overview()]))->add($perm('stock.read'));
+            $g->get('/stock/journal', function (Request $q, Response $r) use ($s, $json) {
+                $p = $q->getQueryParams();
+                $today = (new \DateTimeImmutable('now', new \DateTimeZone('Africa/Douala')))->format('Y-m-d');
+                $from = (string) ($p['from'] ?? $today);
+                $to = (string) ($p['to'] ?? $from);
+                if (($p['format'] ?? '') === 'csv') {
+                    $r->getBody()->write($s->stock->journalCsv($from, $to));
+                    return $r->withHeader('Content-Type', 'text/csv; charset=utf-8')->withHeader('Content-Disposition', "attachment; filename=\"mouvements-$from.csv\"");
+                }
+                return $json($r, ['items' => $s->stock->journal($from, $to)]);
+            })->add($perm('stock.write'));
+            $g->post('/stock/import', fn (Request $q, Response $r) => $json($r, $s->stock->importStart((string) ($body($q)['csv'] ?? ''), $actor($q))))->add($perm('stock.write'));
+            $g->get('/stock/overview',fn (Request $q, Response $r) => $json($r, ['items' => $s->stock->overview()]))->add($perm('stock.read'));
             $g->get('/stock/alerts', fn (Request $q, Response $r) => $json($r, ['items' => $s->stock->alerts(($q->getQueryParams()['unread'] ?? '') === '1')]))->add($perm('stock.read'));
             $g->post('/stock/alerts/read', function (Request $q, Response $r) use ($s) {
                 $s->stock->markAlertsRead();

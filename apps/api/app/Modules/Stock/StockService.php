@@ -320,22 +320,26 @@ final class StockService
         $tid = $this->ctx->require();
         $today = substr($this->clock->stamp(), 0, 10);
         $rows = $this->db->all(
-            'SELECT p.id, p.name, p.dci, p.min_stock, l.id AS lot_id, l.status, l.expiry, COALESCE(SUM(m.qty), 0) AS qty
+            'SELECT p.id, p.name, p.dci, p.min_stock, l.id AS lot_id, l.status, l.expiry, l.unit_cost, COALESCE(SUM(m.qty), 0) AS qty
              FROM products p
              LEFT JOIN lots l ON l.product_id = p.id AND l.tenant_id = p.tenant_id
              LEFT JOIN stock_movements m ON m.lot_id = l.id AND m.tenant_id = p.tenant_id
              WHERE p.tenant_id = ? AND p.active = 1
-             GROUP BY p.id, p.name, p.dci, p.min_stock, l.id, l.status, l.expiry',
+             GROUP BY p.id, p.name, p.dci, p.min_stock, l.id, l.status, l.expiry, l.unit_cost',
             [$tid],
         );
         $by = [];
         foreach ($rows as $r) {
             $id = (string) $r['id'];
-            $by[$id] ??= ['product_id' => $id, 'name' => $r['name'], 'dci' => $r['dci'], 'min_stock' => (int) $r['min_stock'], 'available' => 0, 'blocked' => 0, 'next_expiry' => null];
+            $by[$id] ??= ['product_id' => $id, 'name' => $r['name'], 'dci' => $r['dci'], 'min_stock' => (int) $r['min_stock'], 'available' => 0, 'blocked' => 0, 'next_expiry' => null, 'value' => 0];
             if ($r['lot_id'] === null) {
                 continue;
             }
             $qty = (int) $r['qty'];
+            // H5 : valeur du stock au coût d'achat de chaque lot encore présent (hors détruits).
+            if ($qty > 0 && $r['status'] !== 'destroyed') {
+                $by[$id]['value'] += $qty * (int) $r['unit_cost'];
+            }
             $expired = (string) $r['expiry'] < $today;
             if ($r['status'] === 'available' && !$expired) {
                 $by[$id]['available'] += $qty;
@@ -365,6 +369,98 @@ final class StockService
     {
         $this->mustProductExist($productId);
         return array_reverse($this->tdb->select('stock_movements', ['product_id' => $productId], 'created_at'));
+    }
+
+    /**
+     * H8 : journal des mouvements de la pharmacie sur une période (dates locales AAAA-MM-JJ incluses),
+     * du plus récent au plus ancien, avec le produit, le lot, l'origine et l'auteur.
+     *
+     * @return list<array{at: string, kind: string, product: string, lot: ?string, origin: ?string, qty: int, by: ?string}>
+     */
+    public function journal(string $from, string $to): array
+    {
+        $tid = $this->ctx->require();
+        $day = '/^\d{4}-\d{2}-\d{2}$/';
+        if (!preg_match($day, $from) || !preg_match($day, $to) || $to < $from) {
+            throw new ApiException('validation_failed', 422, ['fields' => ['from' => 'date']]);
+        }
+        $zone = new \DateTimeZone((string) ($this->db->one('SELECT c.timezone FROM tenants t JOIN countries c ON c.code = t.country_code WHERE t.id = ?', [$tid])['timezone'] ?? 'Africa/Douala'));
+        $start = (new \DateTimeImmutable("$from 00:00:00", $zone))->setTimezone(new \DateTimeZone('UTC'));
+        $end = (new \DateTimeImmutable("$to 00:00:00", $zone))->modify('+1 day')->setTimezone(new \DateTimeZone('UTC'));
+        $rows = $this->db->all(
+            "SELECT m.id, m.created_at, m.kind, m.qty, m.reason, m.ref_type, m.ref_id, p.name AS product, l.lot_number,
+                    COALESCE(u.display_name, SUBSTR(u.email, 1, INSTR(u.email, '@') - 1)) AS author, s.number AS sale_number
+             FROM stock_movements m
+             JOIN products p ON p.id = m.product_id
+             LEFT JOIN lots l ON l.id = m.lot_id
+             LEFT JOIN users u ON u.id = m.user_id
+             LEFT JOIN sales s ON s.id = m.ref_id AND m.ref_type IN ('sale', 'sale_return')
+             WHERE m.tenant_id = ? AND m.created_at >= ? AND m.created_at < ?
+             ORDER BY m.created_at DESC, m.id DESC
+             LIMIT 2000",
+            [$tid, $this->clock->stamp($start), $this->clock->stamp($end)],
+        );
+        return array_map(static fn (array $r): array => [
+            'at' => (string) $r['created_at'], 'kind' => (string) $r['kind'], 'product' => (string) $r['product'],
+            'lot' => $r['lot_number'], 'qty' => (int) $r['qty'], 'by' => $r['author'],
+            'origin' => $r['sale_number'] !== null ? (string) $r['sale_number'] : ($r['reason'] !== null ? (string) $r['reason'] : null),
+        ], $rows);
+    }
+
+    /** H8 : export du journal en CSV (séparateur point-virgule, lisible par Excel). */
+    public function journalCsv(string $from, string $to): string
+    {
+        $out = fopen('php://temp', 'w+');
+        fputcsv($out, ['date', 'type', 'produit', 'lot', 'origine', 'quantite', 'par'], ';', '"', '');
+        foreach ($this->journal($from, $to) as $m) {
+            fputcsv($out, [$m['at'], $m['kind'], $m['product'], $m['lot'] ?? '', $m['origin'] ?? '', $m['qty'], $m['by'] ?? ''], ';', '"', '');
+        }
+        rewind($out);
+        return "\u{FEFF}" . stream_get_contents($out);
+    }
+
+    /**
+     * H5, A10 : stock de départ importé d'un fichier CSV (produit ou code-barres ; lot ; péremption ; quantité ; prix d'achat).
+     * Chaque ligne reconnue devient une réception ; les autres sont rapportées avec leur motif.
+     *
+     * @return array{received: int, rejected: list<array{line: int, reason: string}>}
+     */
+    public function importStart(string $csv, string $userId): array
+    {
+        $lines = preg_split('/\r\n|\n|\r/', trim(ltrim($csv, "\u{FEFF}"))) ?: [];
+        $received = 0;
+        $rejected = [];
+        foreach ($lines as $i => $line) {
+            if ($i === 0 && preg_match('/produit|product/i', $line)) {
+                continue;
+            }
+            if (trim($line) === '') {
+                continue;
+            }
+            $cells = array_map('trim', str_getcsv($line, str_contains($line, ';') ? ';' : ',', '"', ''));
+            [$ref, $lot, $expiry, $qty, $cost] = array_pad($cells, 5, '');
+            $n = $i + 1;
+            $product = $this->db->one('SELECT p.id FROM product_barcodes b JOIN products p ON p.id = b.product_id WHERE b.tenant_id = ? AND b.code = ?', [$this->ctx->require(), $ref])
+                ?? $this->db->one('SELECT id FROM products WHERE tenant_id = ? AND LOWER(name) = LOWER(?) AND active = 1', [$this->ctx->require(), $ref]);
+            if ($product === null) {
+                $rejected[] = ['line' => $n, 'reason' => 'unknown_product'];
+                continue;
+            }
+            if (preg_match('#^(\d{2})/(\d{2})/(\d{4})$#', $expiry, $m)) {
+                $expiry = "$m[3]-$m[2]-$m[1]";
+            }
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $expiry)) {
+                $rejected[] = ['line' => $n, 'reason' => 'expiry'];
+                continue;
+            }
+            try {
+                $this->receive(['product_id' => (string) $product['id'], 'lot_number' => $lot, 'expiry' => $expiry, 'quantity' => (int) $qty, 'unit_cost' => (int) $cost, 'reason' => 'Stock de départ'], $userId);
+                $received++;
+            } catch (ApiException) {
+                $rejected[] = ['line' => $n, 'reason' => 'invalid'];
+            }
+        }
+        return ['received' => $received, 'rejected' => $rejected];
     }
 
     /** @return list<array<string, mixed>> */

@@ -4,7 +4,8 @@ import { useT } from '@sanara/i18n';
 import { Badge, Button, Field, Modal, Table, useToast } from '@sanara/ui';
 import { api } from '../api/client';
 import { useSession } from '../app/session';
-import { DocModal, ProductSearch, fmt, useErrorText, type ProductLite } from '../lib/common';
+import { DocModal, ProductSearch, fmt, money, useErrorText, type ProductLite } from '../lib/common';
+import { accessHeader } from '../api/client';
 
 interface Row {
   product_id: string;
@@ -15,7 +16,22 @@ interface Row {
   blocked: number;
   next_expiry: string | null;
   state: 'ok' | 'low' | 'out';
+  value: number;
 }
+interface JournalRow {
+  at: string;
+  kind: string;
+  product: string;
+  lot: string | null;
+  origin: string | null;
+  qty: number;
+  by: string | null;
+}
+/** H5 : filtres de la liste du stock. */
+const VIEWS = ['all', 'expiring', 'low', 'blocked'] as const;
+const in90 = () => new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10);
+const localDay = () =>
+  new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 interface Lot {
   id: string;
   lot_number: string;
@@ -49,7 +65,7 @@ interface Destruction {
   value: number;
   reason: string;
 }
-type Tab = 'items' | 'alerts' | 'destructions';
+type Tab = 'items' | 'alerts' | 'destructions' | 'journal';
 type Action =
   | { kind: 'receive'; product: ProductLite | null }
   | { kind: 'adjust' | 'quarantine' | 'destroy'; lot: Lot }
@@ -65,6 +81,9 @@ export function StockPage() {
   const [tab, setTab] = useState<Tab>('items');
   const [rows, setRows] = useState<Row[]>([]);
   const [filter, setFilter] = useState('');
+  const [view, setView] = useState<(typeof VIEWS)[number]>('all');
+  const [day, setDay] = useState(localDay);
+  const [journal, setJournal] = useState<JournalRow[] | null>(null);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [destructions, setDestructions] = useState<Destruction[]>([]);
   const [open, setOpen] = useState<Row | null>(null);
@@ -184,9 +203,63 @@ export function StockPage() {
     }
   }
 
-  const shown = rows.filter((r) =>
-    `${r.name} ${r.dci ?? ''}`.toLowerCase().includes(filter.toLowerCase()),
+  const limit = in90();
+  const match: Record<(typeof VIEWS)[number], (r: Row) => boolean> = {
+    all: () => true,
+    expiring: (r) => r.next_expiry !== null && r.next_expiry <= limit,
+    low: (r) => r.state !== 'ok',
+    blocked: (r) => r.blocked > 0,
+  };
+  const shown = rows.filter(
+    (r) =>
+      match[view](r) && `${r.name} ${r.dci ?? ''}`.toLowerCase().includes(filter.toLowerCase()),
   );
+  const totalValue = rows.reduce((s, r) => s + r.value, 0);
+
+  useEffect(() => {
+    if (tab !== 'journal') return;
+    setJournal(null);
+    api<{ items: JournalRow[] }>('GET', `/app/stock/journal?from=${day}&to=${day}`)
+      .then((r) => setJournal(r.items))
+      .catch(() => setJournal([]));
+  }, [tab, day]);
+
+  async function importStart(file?: File) {
+    if (!file) return;
+    try {
+      const r = await api<{ received: number; rejected: { line: number; reason: string }[] }>(
+        'POST',
+        '/app/stock/import',
+        { csv: await file.text() },
+      );
+      toast(
+        t('st.importReport', { n: r.received, r: r.rejected.length }) +
+          r.rejected
+            .slice(0, 3)
+            .map(
+              (x) =>
+                ` · ${t('st.importLine', { line: x.line, reason: t(`st.importReason.${x.reason}`) })}`,
+            )
+            .join(''),
+      );
+      loadItems();
+    } catch (e) {
+      toast(errText(e), 'error');
+    }
+  }
+
+  async function exportJournal() {
+    const base = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api';
+    const res = await fetch(`${base}/app/stock/journal?from=${day}&to=${day}&format=csv`, {
+      headers: accessHeader(),
+    });
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `mouvements-${day}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
   const unread = alerts.filter((a) => !a.read_at).length;
 
   return (
@@ -200,6 +273,17 @@ export function StockPage() {
             </Link>
           )}
           {write && (
+            <label className="sa-btn sa-btn--secondary">
+              {t('st.import')}
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                hidden
+                onChange={(e) => void importStart(e.target.files?.[0])}
+              />
+            </label>
+          )}
+          {write && (
             <Button onClick={() => begin({ kind: 'receive', product: null })}>
               {t('st.receive')}
             </Button>
@@ -207,8 +291,27 @@ export function StockPage() {
         </div>
       </div>
 
+      <section className="kpis" aria-label={t('st.kpis')}>
+        <div className="kpi">
+          <span>{t('st.kpi.refs')}</span>
+          <b>{fmt(rows.length)}</b>
+        </div>
+        <div className="kpi">
+          <span>{t('st.kpi.value')}</span>
+          <b>{money(totalValue)}</b>
+        </div>
+        <div className="kpi">
+          <span>{t('st.kpi.expiring')}</span>
+          <b>{fmt(rows.filter(match.expiring).length)}</b>
+        </div>
+        <div className="kpi">
+          <span>{t('st.kpi.out')}</span>
+          <b>{fmt(rows.filter((r) => r.state === 'out').length)}</b>
+        </div>
+      </section>
+
       <div className="tabs" role="tablist">
-        {(['items', 'alerts', 'destructions'] as Tab[]).map((k) => (
+        {(['items', 'alerts', 'destructions', ...(write ? ['journal'] : [])] as Tab[]).map((k) => (
           <button
             key={k}
             role="tab"
@@ -225,6 +328,19 @@ export function StockPage() {
       {tab === 'items' && (
         <>
           <div className="row" style={{ margin: '14px 0' }}>
+            <div className="tabs" role="group" aria-label={t('st.views')} style={{ margin: 0 }}>
+              {VIEWS.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  className={`chip${view === v ? ' chip--on' : ''}`}
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                >
+                  {t(`st.view.${v}`)}
+                </button>
+              ))}
+            </div>
             <input
               className="search"
               aria-label={t('st.search')}
@@ -262,6 +378,59 @@ export function StockPage() {
             ]}
           />
         </>
+      )}
+
+      {tab === 'journal' && (
+        <section className="stack" aria-label={t('st.tab.journal')}>
+          <div className="row" style={{ margin: '14px 0' }}>
+            <label className="sa-field">
+              <span className="sa-field__label">{t('st.journalDay')}</span>
+              <input
+                className="sa-field__input"
+                type="date"
+                value={day}
+                onChange={(e) => e.target.value && setDay(e.target.value)}
+              />
+            </label>
+            <Button variant="secondary" onClick={() => void exportJournal()}>
+              {t('st.export')}
+            </Button>
+          </div>
+          {journal === null ? (
+            <p className="muted">{t('common.loading')}</p>
+          ) : journal.length === 0 ? (
+            <p className="muted">{t('st.journalEmpty')}</p>
+          ) : (
+            <Table
+              rowKey={(m: JournalRow) => `${m.at}${m.product}${m.qty}${m.origin}`}
+              rows={journal}
+              columns={[
+                {
+                  key: 'h',
+                  header: t('st.col.time'),
+                  render: (m) =>
+                    new Date(m.at.replace(' ', 'T') + 'Z').toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    }),
+                },
+                { key: 'k', header: t('st.col.type'), render: (m) => t(`st.kind.${m.kind}`) },
+                {
+                  key: 'p',
+                  header: t('st.col.productLot'),
+                  render: (m) => (m.lot ? `${m.product} · ${m.lot}` : m.product),
+                },
+                { key: 'o', header: t('st.col.origin'), render: (m) => m.origin ?? '' },
+                {
+                  key: 'q',
+                  header: t('st.col.qty'),
+                  render: (m) => (m.qty > 0 ? `+${fmt(m.qty)}` : fmt(m.qty)),
+                },
+                { key: 'b', header: t('st.col.by'), render: (m) => m.by ?? t('st.system') },
+              ]}
+            />
+          )}
+        </section>
       )}
 
       {tab === 'alerts' && (
