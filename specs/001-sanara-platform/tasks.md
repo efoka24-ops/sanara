@@ -402,18 +402,18 @@ MVP 1 : US1→US8, US10→US12, US27, US28 · MVP 2 : US18, US19, US21→US24, U
 
 ## Phase 27 : V2 - US15 Fournisseurs, commandes, réceptions (P2)
 
-- [ ] T225 [P] [US15] Modèles `Supplier`, `PurchaseOrder`, `Receipt`, `SupplierInvoice`
-- [ ] T226 **[TDD]** [US15] Tests : réception partielle, reliquat, écart facture/réception, PMP
-- [ ] T227 [US15] API et écrans : fournisseurs, bons de commande, réception avec lot et péremption obligatoires (`apps/web/src/app/(pharmacy)/achats/`)
-- [ ] T228 [US15] Rapprochement facture fournisseur et mise à jour du prix d'achat/PMP
-- [ ] T229 [US15] Avertissement de péremption courte à la réception
+- [x] T225 [P] [US15] Modèles `Supplier`, `PurchaseOrder`, `Receipt`, `SupplierInvoice` (fournisseurs, bons de commande et lignes, réceptions et lignes, factures fournisseurs (migration 0027))
+- [x] T226 **[TDD]** [US15] Tests : réception partielle, reliquat, écart facture/réception, PMP (tests PurchaseHttpTest : réception partielle, reliquat, écart facture/réception, PMP)
+- [x] T227 [US15] API et écrans : fournisseurs, bons de commande, réception avec lot et péremption obligatoires (`apps/web/src/app/(pharmacy)/achats/`) (API /app/purchases et écran Achats : fournisseurs, bons de commande brouillon puis envoyés, réception ligne par ligne avec lot et péremption obligatoires)
+- [x] T228 [US15] Rapprochement facture fournisseur et mise à jour du prix d'achat/PMP (facture rapprochée de la réception avec écart signalé ; prix d’achat et prix moyen pondéré mis à jour à chaque réception)
+- [x] T229 [US15] Avertissement de péremption courte à la réception (péremption à moins de 6 mois signalée à la réception)
 
 ## Phase 28 : V2 - US16 Suggestions, retours fournisseurs, dettes (P2)
 
-- [ ] T230 [P] [US16] Modèles `SupplierReturn`, `SupplierCredit`, `PaymentSchedule`
-- [ ] T231 **[TDD]** [US16] Tests : calcul des quantités suggérées (seuil, historique, saisonnalité simple)
-- [ ] T232 [US16] Génération de brouillons de commande par fournisseur
-- [ ] T233 [US16] Retours fournisseurs, avoirs attendus, échéancier de dettes et alertes
+- [x] T230 [P] [US16] Modèles `SupplierReturn`, `SupplierCredit`, `PaymentSchedule` (retours fournisseurs avec avoir attendu ; échéancier tiré des factures et du délai de paiement du fournisseur)
+- [x] T231 **[TDD]** [US16] Tests : calcul des quantités suggérées (seuil, historique, saisonnalité simple) (suggestion : un mois de ventes (ou la même période l’an dernier si plus forte) + stock minimum − stock, arrondi à la dizaine)
+- [x] T232 [US16] Génération de brouillons de commande par fournisseur (un brouillon de commande par fournisseur habituel, choisi dans la liste des suggestions)
+- [x] T233 [US16] Retours fournisseurs, avoirs attendus, échéancier de dettes et alertes (retour fournisseur : sortie de stock et avoir attendu ; échéancier des dettes, retards, e-mail au titulaire 3 jours avant l’échéance)
 
 ## Phase 29 : V2 - US17 Patients, ordonnances, registre (P2)
 
@@ -540,7 +540,7 @@ Le design de la maquette s'applique **à l'identique** au web et au desktop (voi
 - [x] T302 [US10] Compte caissier H7 : rôle, droits (vendre, valider un retrait par code, remise plafonnée, annulation, accès stock/finance), lien d'activation par SMS ou e-mail, **PIN à 4 chiffres choisi par le caissier** (PIN à 4 chiffres choisi par le caissier (Sécurité) et utilisé pour se connecter sur un poste reconnu ; nom du membre conservé à l'invitation ; reste l'écran H7 dédié) (écran H7 : nom, téléphone, e-mail, rôle au choix avec résumé des droits, remise plafonnée par membre (appliquée par l’API, au-delà PIN d’un responsable), dernière connexion et statut dans la liste ; lien d’activation par e-mail et code par SMS ; PIN à 4 chiffres choisi par le caissier)
 - [x] T303 [US24] Vue caissier K1 (appelée C1 par erreur dans la maquette précédente) : retrait par code (pavé numérique ou scan QR), commande trouvée, encaissement puis remise des produits (retrait par code dans la caisse web ; restent le pavé numérique et le scan du QR) (retrait par code dans la caisse : pavé numérique (chiffres, effacer, OK), saisie au clavier, QR code lu par la douchette qui tape le code dans le champ ; commande retrouvée, encaissement sans ressaisie, ticket avec le retrait)
 - [x] T304 [US9] Stock H5 (références, valeur, péremptions sous 90 jours, ruptures, filtres, quarantaine, import CSV, FEFO) et H8 (journal des mouvements : achat, disponible, réservé, sortie, alerte, commande ; types Casse, Libération, Entrée, Sortie) (H5 : indicateurs (références, valeur au coût d’achat, péremption sous 90 jours, ruptures), filtres Tous, Péremption proche, Stock bas, Quarantaine, import CSV du stock de départ avec rapport, FEFO ; H8 : journal des mouvements par jour (entrée, vente, retour, inventaire, ajustement, casse, annulation) avec produit, lot, origine et auteur, export CSV)
-- [ ] T305 [US12] Achats H9 : suggestions (stock, minimum, ventes 30 j), bon de commande, réception BL avec écart et reliquat, lot, péremption, prix d'achat
+- [x] T305 [US12] Achats H9 : suggestions (stock, minimum, ventes 30 j), bon de commande, réception BL avec écart et reliquat, lot, péremption, prix d'achat (écran Achats H9 : suggestions (stock, minimum, ventes 30 j), bon de commande, réception BL avec reliquat, lot, péremption et prix d’achat, factures, dettes, retours, fournisseurs)
 - [ ] T306 [US25] Réglages de l'assistant H6 : niveaux N1/N2/N3, règles du niveau 2 (confiance minimale, familles autorisées, stupéfiants toujours validés, délai d'escalade), indicateurs 30 jours, corrections propres à la pharmacie, partage anonymisé sur accord
 - [ ] T307 [US11] Reçu thermique 80 mm R1 (agrément, n° de ticket, caissier, caisse, client, code de retrait, rendu) et facture A4 R2 (n° `F-AAAA-NNNNNN`, ordonnance, vérificateur, cachet) ; mentions légales par pays (ticket : agrément, n° de ticket, heure du pays (serveur et poste), caisse, caissier, client, retrait de la demande, rendu ; facture A4 F-AAAA-NNNNNN avec ordonnance, vérificateur et cachet ; restent les mentions légales propres à chaque pays (à valider, T006))
 - [x] T308 [US27] Desktop D1 : bandeau « Mode hors ligne », compteur d'opérations en attente, MoMo et demandes patients désactivés hors ligne, barre d'état (imprimante, scanner, version) (barre de titre, bandeau hors ligne avec compteur, barre d'état (compte, envoi, imprimantes Windows, version), Mobile Money désactivé hors ligne ; restent les demandes patients (lot 3) ; l'état d'un scanner clavier ne peut pas être détecté) (bandeau hors ligne avec compteur, barre d'état, MoMo et demandes patients désactivés hors ligne)

@@ -59,6 +59,7 @@ final class Services
     public readonly \Sanara\Modules\Catalog\CatalogTransfer $catalogTransfer;
     public readonly \Sanara\Modules\Catalog\ReferenceCatalog $reference;
     public readonly StockService $stock;
+    public readonly \Sanara\Modules\Purchases\PurchaseService $purchases;
     public readonly \Sanara\Modules\Stock\InventoryService $inventory;
     public readonly \Sanara\Modules\Sales\SalesService $sales;
     public readonly \Sanara\Modules\Sales\CashService $cash;
@@ -143,6 +144,7 @@ final class Services
         $this->catalogTransfer = new \Sanara\Modules\Catalog\CatalogTransfer($this->catalog);
         $this->reference = new \Sanara\Modules\Catalog\ReferenceCatalog($db, $this->catalog);
         $this->stock = new StockService($db, $tdb, $clock, $this->tenant);
+        $this->purchases = new \Sanara\Modules\Purchases\PurchaseService($db, $tdb, $this->tenant, $clock, $this->stock, $this->jobs);
         $this->inventory = new \Sanara\Modules\Stock\InventoryService($db, $tdb, $clock);
         $seq = new \Sanara\Modules\Sales\Sequences($db, $tdb);
         $this->cash = new \Sanara\Modules\Sales\CashService($db, $tdb, $clock, $seq);
@@ -171,6 +173,8 @@ final class Services
             try {
                 $r = $this->stock->runDailyChecks();
                 $n += $r['expiry_alerts'] + $r['stock_alerts'] + $r['expired_blocked'];
+                // US16 : rappel des échéances fournisseurs proches.
+                $n += $this->purchases->remindDebts();
             } finally {
                 $this->tenant->clear();
             }

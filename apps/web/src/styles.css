@@ -2156,3 +2156,14 @@ g:hover > .chart__bar {
 .rx-zoom__frame .rx-doc {
   display: block;
 }
+
+/* H9 : réception ligne par ligne. */
+.receive-line {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.receive-line legend {
+  padding: 0 4px;
+}

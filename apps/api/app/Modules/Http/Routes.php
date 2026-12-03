@@ -563,6 +563,48 @@ final class Routes
             })->add($perm('stock.write'));
             $g->get('/stock/products/{id}/lots', fn (Request $q, Response $r, array $a) => $json($r, ['items' => $s->stock->listLots($a['id'])]))->add($perm('stock.read'));
             $g->get('/stock/products/{id}/on-hand', fn (Request $q, Response $r, array $a) => $json($r, $s->stock->onHand($a['id'])))->add($perm('stock.read'));
+            // --- Achats (US15, US16, H9) ---
+            $g->get('/purchases/suppliers', fn (Request $q, Response $r) => $json($r, ['items' => $s->purchases->suppliers()]))->add($perm('purchases.write'));
+            $g->post('/purchases/suppliers', fn (Request $q, Response $r) => $json($r, ['id' => $s->purchases->saveSupplier(null, $body($q), $actor($q))], 201))->add($perm('purchases.write'));
+            $g->put('/purchases/suppliers/{id}', function (Request $q, Response $r, array $a) use ($s, $body, $actor) {
+                $s->purchases->saveSupplier($a['id'], $body($q), $actor($q));
+                return $r->withStatus(204);
+            })->add($perm('purchases.write'));
+            $g->put('/purchases/products/{id}/supplier', function (Request $q, Response $r, array $a) use ($s, $body) {
+                $v = $body($q)['supplier_id'] ?? null;
+                $s->purchases->setDefaultSupplier($a['id'], $v === null || $v === '' ? null : (string) $v);
+                return $r->withStatus(204);
+            })->add($perm('purchases.write'));
+            $g->get('/purchases/orders', fn (Request $q, Response $r) => $json($r, ['items' => $s->purchases->orders(isset($q->getQueryParams()['status']) ? (string) $q->getQueryParams()['status'] : null)]))->add($perm('purchases.write'));
+            $g->post('/purchases/orders', function (Request $q, Response $r) use ($s, $json, $body, $actor) {
+                $b = $body($q);
+                return $json($r, ['id' => $s->purchases->createOrder((string) ($b['supplier_id'] ?? ''), (array) ($b['lines'] ?? []), isset($b['note']) ? (string) $b['note'] : null, $actor($q))], 201);
+            })->add($perm('purchases.write'));
+            $g->get('/purchases/orders/{id}', fn (Request $q, Response $r, array $a) => $json($r, $s->purchases->order($a['id'])))->add($perm('purchases.write'));
+            $g->post('/purchases/orders/{id}/send', function (Request $q, Response $r, array $a) use ($s, $actor) {
+                $s->purchases->sendOrder($a['id'], $actor($q));
+                return $r->withStatus(204);
+            })->add($perm('purchases.write'));
+            $g->post('/purchases/orders/{id}/cancel', function (Request $q, Response $r, array $a) use ($s, $actor) {
+                $s->purchases->cancelOrder($a['id'], $actor($q));
+                return $r->withStatus(204);
+            })->add($perm('purchases.write'));
+            $g->get('/purchases/receipts', fn (Request $q, Response $r) => $json($r, ['items' => $s->purchases->receipts()]))->add($perm('purchases.write'));
+            $g->post('/purchases/receipts', fn (Request $q, Response $r) => $json($r, $s->purchases->receive($body($q), $actor($q))))->add($perm('purchases.write'));
+            $g->post('/purchases/invoices', fn (Request $q, Response $r) => $json($r, $s->purchases->recordInvoice($body($q), $actor($q)), 201))->add($perm('purchases.write'));
+            $g->post('/purchases/invoices/{id}/pay', function (Request $q, Response $r, array $a) use ($s, $body, $actor) {
+                $s->purchases->payInvoice($a['id'], (string) ($body($q)['reference'] ?? ''), $actor($q));
+                return $r->withStatus(204);
+            })->add($perm('purchases.write'));
+            $g->get('/purchases/debts', fn (Request $q, Response $r) => $json($r, $s->purchases->debts()))->add($perm('purchases.write'));
+            $g->get('/purchases/suggestions', fn (Request $q, Response $r) => $json($r, ['items' => $s->purchases->suggestions()]))->add($perm('purchases.write'));
+            $g->post('/purchases/suggestions/drafts', fn (Request $q, Response $r) => $json($r, $s->purchases->draftsFromSuggestions($actor($q))))->add($perm('purchases.write'));
+            $g->get('/purchases/returns', fn (Request $q, Response $r) => $json($r, ['items' => $s->purchases->returns()]))->add($perm('purchases.write'));
+            $g->post('/purchases/returns', fn (Request $q, Response $r) => $json($r, $s->purchases->returnToSupplier($body($q), $actor($q)), 201))->add($perm('purchases.write'));
+            $g->post('/purchases/returns/{id}/credit', function (Request $q, Response $r, array $a) use ($s, $actor) {
+                $s->purchases->creditReceived($a['id'], $actor($q));
+                return $r->withStatus(204);
+            })->add($perm('purchases.write'));
             $g->get('/stock/journal', function (Request $q, Response $r) use ($s, $json) {
                 $p = $q->getQueryParams();
                 $today = (new \DateTimeImmutable('now', new \DateTimeZone('Africa/Douala')))->format('Y-m-d');

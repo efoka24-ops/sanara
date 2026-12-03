@@ -73,6 +73,12 @@ final class EmailTemplates
             'en' => ['subject' => 'Your Sanara code: {{code}}',
                 'body' => "Hello,\n\nYour Sanara verification code is: {{code}}\n\nIt is valid for {{duree}}. Never share it: the Sanara team will never ask for it."],
         ],
+        'supplier_due' => [
+            'fr' => ['subject' => 'Échéance fournisseur : {{facture}} le {{echeance}}',
+                'body' => "Bonjour,\n\nLa facture {{facture}} de {{fournisseur}} ({{montant}}) arrive à échéance le {{echeance}}.\n\nRetrouvez l'échéancier dans Achats, onglet Dettes."],
+            'en' => ['subject' => 'Supplier payment due: {{facture}} on {{echeance}}',
+                'body' => "Hello,\n\nInvoice {{facture}} from {{fournisseur}} ({{montant}}) is due on {{echeance}}.\n\nSee the schedule in Purchases, Debts tab."],
+        ],
         'account_locked' => [
             'fr' => ['subject' => 'Compte Sanara verrouillé temporairement',
                 'body' => "Bonjour,\n\nLe compte {{compte}} a été verrouillé 15 minutes après plusieurs échecs de connexion. S'il ne s'agit pas de vous ou d'un membre de l'équipe, changez le mot de passe."],
