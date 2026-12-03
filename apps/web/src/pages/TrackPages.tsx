@@ -54,8 +54,10 @@ export function TrackPage() {
       doc_type: type,
       documents: { [type]: { name: file.name, base64: await readAsBase64(file) } },
     });
+    setResent(true);
     await load();
   }
+  const [resent, setResent] = useState(false);
 
   if (s === null) return <div className="card-form">{t('common.loading')}</div>;
   if (s === 'missing')
@@ -70,6 +72,11 @@ export function TrackPage() {
       <p>
         <b>{s.number}</b> <Badge tone={TONE[s.status]}>{t(`track.${s.status}`)}</Badge>
       </p>
+      {resent && (
+        <div role="status" className="notice">
+          {t('track.resent')}
+        </div>
+      )}
       {s.message && <div className="notice">{s.message}</div>}
       {s.status === 'needs_info' &&
         s.requested_docs.map((d) => (

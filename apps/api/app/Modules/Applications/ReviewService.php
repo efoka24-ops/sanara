@@ -15,6 +15,16 @@ use Sanara\Common\Ulid;
 final class ReviewService
 {
     public const ACTIVATION_HOURS = 48;
+    /** T282 (B2) : motifs de rejet proposés au super admin ; le libellé part dans l'e-mail au demandeur. */
+    public const REJECT_REASONS = [
+        'expired_license' => ['fr' => 'Agrément expiré ou invalide', 'en' => 'Licence expired or invalid'],
+        'unreadable_documents' => ['fr' => 'Documents illisibles ou incomplets', 'en' => 'Documents unreadable or incomplete'],
+        'not_a_pharmacy' => ['fr' => 'Établissement non reconnu comme officine', 'en' => 'Not recognised as a pharmacy'],
+        'duplicate' => ['fr' => 'Pharmacie déjà inscrite', 'en' => 'Pharmacy already registered'],
+        'inconsistent' => ['fr' => 'Informations incohérentes avec les documents', 'en' => 'Details inconsistent with the documents'],
+        'area_not_served' => ['fr' => 'Zone pas encore ouverte sur Sanara', 'en' => 'Area not yet open on Sanara'],
+        'other' => ['fr' => 'Autre motif', 'en' => 'Other reason'],
+    ];
     private readonly AuditLogger $audit;
     private readonly UserRepository $users;
 
@@ -75,6 +85,10 @@ final class ReviewService
         if (trim($reason) === '') {
             throw new ApiException('validation_failed', 422, ['fields' => ['reason' => 'required']]);
         }
+        if (!isset(self::REJECT_REASONS[$reason])) {
+            throw new ApiException('validation_failed', 422, ['fields' => ['reason' => 'unknown']]);
+        }
+        $note = $note !== null && trim($note) !== '' ? trim($note) : null;
         $now = $this->clock->stamp();
         $won = $this->db->execute(
             "UPDATE pharmacy_applications SET status = 'rejected', rejection_reason = ?, rejection_note = ?, allow_reapply = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ? AND status IN ('pending','needs_info')",
@@ -85,7 +99,7 @@ final class ReviewService
         }
         $a = $this->db->one('SELECT * FROM pharmacy_applications WHERE id = ?', [$applicationId]);
         $this->audit->record('application.reject', ['user_id' => $adminId, 'entity' => 'application', 'entity_id' => $applicationId, 'after' => ['reason' => $reason]]);
-        $this->jobs->push('mail', ['template' => 'access_rejected', 'to' => $a['owner_email'], 'locale' => $a['locale'], 'vars' => ['responsable' => $a['owner_first_name'] . ' ' . $a['owner_last_name'], 'motif' => $note ?? $reason]]);
+        $this->jobs->push('mail', ['template' => 'access_rejected', 'to' => $a['owner_email'], 'locale' => $a['locale'], 'vars' => ['responsable' => $a['owner_first_name'] . ' ' . $a['owner_last_name'], 'motif' => $note ?? self::REJECT_REASONS[$reason][$a['locale'] === 'en' ? 'en' : 'fr']]]);
     }
 
     /** @param list<string> $docTypes */
@@ -105,7 +119,7 @@ final class ReviewService
         }
         $a = $this->db->one('SELECT * FROM pharmacy_applications WHERE id = ?', [$applicationId]);
         $this->audit->record('application.request_info', ['user_id' => $adminId, 'entity' => 'application', 'entity_id' => $applicationId, 'after' => ['docs' => $docTypes]]);
-        $this->jobs->push('mail', ['template' => 'info_requested', 'to' => $a['owner_email'], 'locale' => $a['locale'], 'vars' => ['responsable' => $a['owner_first_name'] . ' ' . $a['owner_last_name'], 'message' => $message, 'code_suivi' => $a['tracking_code']]]);
+        $this->jobs->push('mail', ['template' => 'info_requested', 'to' => $a['owner_email'], 'locale' => $a['locale'], 'vars' => ['responsable' => $a['owner_first_name'] . ' ' . $a['owner_last_name'], 'message' => $message, 'code_suivi' => $a['tracking_code'], 'lien_suivi' => rtrim($this->appUrl, '/') . '/inscription/suivi/' . $a['tracking_code']]]);
     }
 
     private function slug(string $name): string

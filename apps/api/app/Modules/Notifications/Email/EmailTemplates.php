@@ -27,9 +27,9 @@ final class EmailTemplates
         ],
         'info_requested' => [
             'fr' => ['subject' => 'Un document est à renvoyer',
-                'body' => "Bonjour {{responsable}},\n\n{{message}}\n\nRenvoyez le document depuis votre lien de suivi. Code de suivi : {{code_suivi}}"],
+                'body' => "Bonjour {{responsable}},\n\n{{message}}\n\nRenvoyez le document depuis votre page de suivi : {{lien_suivi}}\n\nCode de suivi : {{code_suivi}}"],
             'en' => ['subject' => 'A document needs to be resent',
-                'body' => "Hello {{responsable}},\n\n{{message}}\n\nResend the document from your tracking page. Tracking code: {{code_suivi}}"],
+                'body' => "Hello {{responsable}},\n\n{{message}}\n\nResend the document from your tracking page: {{lien_suivi}}\n\nTracking code: {{code_suivi}}"],
         ],
         'activation_resend' => [
             'fr' => ['subject' => 'Votre nouveau lien d\'activation Sanara',

@@ -194,6 +194,23 @@ final class ApplicationsTest extends TestCase
         $this->assertSame(5, (int) $this->db->one('SELECT COUNT(*) n FROM application_documents')['n']);
     }
 
+    /** T282 (B2) : motifs de rejet prédéfinis ; le demandeur reçoit le libellé, ou la précision si elle est donnée. */
+    public function testRejectionReasonsComeFromAFixedList(): void
+    {
+        $this->assertSame(['expired_license', 'unreadable_documents', 'not_a_pharmacy', 'duplicate', 'inconsistent', 'area_not_served', 'other'], array_keys(\Sanara\Modules\Applications\ReviewService::REJECT_REASONS));
+        $this->apps->submit($this->form(), $this->docs());
+        $id = (string) $this->db->one('SELECT id FROM pharmacy_applications')['id'];
+        try {
+            $this->review->reject($id, $this->adminId, 'je ne sais pas', null, false);
+            $this->fail();
+        } catch (ApiException $e) {
+            $this->assertSame(['reason' => 'unknown'], $e->details['fields']);
+        }
+        $this->review->reject($id, $this->adminId, 'unreadable_documents', null, false);
+        $mail = $this->db->one("SELECT payload FROM jobs WHERE payload LIKE '%access_rejected%'");
+        $this->assertSame('Documents illisibles ou incomplets', json_decode((string) $mail['payload'], true)['vars']['motif']);
+    }
+
     public function testEveryDecisionIsAudited(): void
     {
         $this->apps->submit($this->form(), $this->docs());

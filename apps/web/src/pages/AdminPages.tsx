@@ -16,6 +16,16 @@ interface Row {
   created_at: string;
 }
 const TABS = ['pending', 'needs_info', 'approved', 'rejected'] as const;
+/** T282 (B2) : motifs de rejet prédéfinis, mêmes codes que l'API. */
+const REJECT_REASONS = [
+  'expired_license',
+  'unreadable_documents',
+  'not_a_pharmacy',
+  'duplicate',
+  'inconsistent',
+  'area_not_served',
+  'other',
+];
 const TONE: Record<string, 'wait' | 'ok' | 'danger'> = {
   pending: 'wait',
   needs_info: 'danger',
@@ -239,11 +249,21 @@ export function AdminApplicationPage() {
       )}
       {mode === 'reject' && (
         <section className="panel">
-          <Field
-            label={t('admin.detail.reason')}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
+          <label className="sa-field">
+            <span className="sa-field__label">{t('admin.detail.reason')}</span>
+            <select
+              className="sa-field__input"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            >
+              <option value="">{t('admin.reject.pick')}</option>
+              {REJECT_REASONS.map((r) => (
+                <option key={r} value={r}>
+                  {t(`admin.reject.${r}`)}
+                </option>
+              ))}
+            </select>
+          </label>
           <Field
             label={t('admin.detail.note')}
             value={note}

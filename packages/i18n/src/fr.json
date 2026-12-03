@@ -86,7 +86,7 @@
   "apply.fileTooBig": "Fichier trop volumineux (2 Mo max).",
   "track.title": "Suivi de votre demande",
   "track.pending": "Demande reçue, vérification en cours",
-  "track.needs_info": "Un document est à renvoyer",
+  "track.needs_info": "Complément demandé : renvoyez le document ci-dessous",
   "track.approved": "Demande validée : consultez votre e-mail pour activer votre compte",
   "track.rejected": "Demande rejetée",
   "track.resend": "Renvoyer le document",
@@ -111,7 +111,7 @@
   "admin.detail.reject": "Rejeter avec motif",
   "admin.detail.info": "Demander un complément",
   "admin.detail.reason": "Motif",
-  "admin.detail.note": "Précisions",
+  "admin.detail.note": "Précisions pour le demandeur (facultatif)",
   "admin.detail.allowReapply": "Autoriser une nouvelle demande",
   "admin.detail.message": "Message au demandeur",
   "admin.detail.done": "Décision enregistrée.",
@@ -1073,5 +1073,14 @@
   "sec.devicesHint": "Sur ces appareils, aucun code n’est demandé pendant 90 jours. Retirez un appareil perdu ou prêté.",
   "sec.devicesNone": "Aucun appareil de confiance.",
   "sec.deviceRemove": "Retirer",
-  "adm.set.new_device_code": "Code par SMS et e-mail sur chaque nouvel appareil"
+  "adm.set.new_device_code": "Code par SMS et e-mail sur chaque nouvel appareil",
+  "admin.reject.pick": "Choisissez un motif",
+  "admin.reject.expired_license": "Agrément expiré ou invalide",
+  "admin.reject.unreadable_documents": "Documents illisibles ou incomplets",
+  "admin.reject.not_a_pharmacy": "Établissement non reconnu comme officine",
+  "admin.reject.duplicate": "Pharmacie déjà inscrite",
+  "admin.reject.inconsistent": "Informations incohérentes avec les documents",
+  "admin.reject.area_not_served": "Zone pas encore ouverte sur Sanara",
+  "admin.reject.other": "Autre motif",
+  "track.resent": "Document reçu, merci. Votre demande repart en vérification."
 }

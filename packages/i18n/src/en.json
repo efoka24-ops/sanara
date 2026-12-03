@@ -86,7 +86,7 @@
   "apply.fileTooBig": "File too large (2 MB max).",
   "track.title": "Request tracking",
   "track.pending": "Request received, review in progress",
-  "track.needs_info": "A document needs to be resent",
+  "track.needs_info": "More information needed: resend the document below",
   "track.approved": "Request approved: check your email to activate your account",
   "track.rejected": "Request rejected",
   "track.resend": "Resend document",
@@ -111,7 +111,7 @@
   "admin.detail.reject": "Reject with reason",
   "admin.detail.info": "Request more information",
   "admin.detail.reason": "Reason",
-  "admin.detail.note": "Details",
+  "admin.detail.note": "Details for the applicant (optional)",
   "admin.detail.allowReapply": "Allow a new request",
   "admin.detail.message": "Message to the applicant",
   "admin.detail.done": "Decision saved.",
@@ -1073,5 +1073,14 @@
   "sec.devicesHint": "No code is asked on these devices for 90 days. Remove a lost or lent device.",
   "sec.devicesNone": "No trusted device.",
   "sec.deviceRemove": "Remove",
-  "adm.set.new_device_code": "Code by text and e-mail on every new device"
+  "adm.set.new_device_code": "Code by text and e-mail on every new device",
+  "admin.reject.pick": "Choose a reason",
+  "admin.reject.expired_license": "Licence expired or invalid",
+  "admin.reject.unreadable_documents": "Documents unreadable or incomplete",
+  "admin.reject.not_a_pharmacy": "Not recognised as a pharmacy",
+  "admin.reject.duplicate": "Pharmacy already registered",
+  "admin.reject.inconsistent": "Details inconsistent with the documents",
+  "admin.reject.area_not_served": "Area not yet open on Sanara",
+  "admin.reject.other": "Other reason",
+  "track.resent": "Document received, thank you. Your request is being checked again."
 }
