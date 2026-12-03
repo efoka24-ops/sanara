@@ -61,6 +61,8 @@ final class Services
     public readonly StockService $stock;
     public readonly \Sanara\Modules\Purchases\PurchaseService $purchases;
     public readonly \Sanara\Modules\Reports\ReportService $reports;
+    /** US17 : dossiers patients de l'officine (à ne pas confondre avec les demandes du site public). */
+    public readonly \Sanara\Modules\Patients\PatientService $patientRecords;
     public readonly \Sanara\Modules\Stock\InventoryService $inventory;
     public readonly \Sanara\Modules\Sales\SalesService $sales;
     public readonly \Sanara\Modules\Sales\CashService $cash;
@@ -152,7 +154,8 @@ final class Services
         $this->cash = new \Sanara\Modules\Sales\CashService($db, $tdb, $clock, $seq);
         $this->customers = new \Sanara\Modules\Customers\CustomerService($db, $tdb, $clock, $this->cash, $seq, $this->tenant);
         $ledger = new \Sanara\Modules\Requests\RequestLedger($db, $tdb, $clock, $this->platform);
-        $this->sales = new \Sanara\Modules\Sales\SalesService($db, $tdb, $clock, $this->stock, $this->cash, $seq, $this->authz, $this->pin, $this->tenant, $this->customers, $ledger);
+        $this->patientRecords = new \Sanara\Modules\Patients\PatientService($db, $tdb, $this->tenant, $clock, $this->storage);
+        $this->sales = new \Sanara\Modules\Sales\SalesService($db, $tdb, $clock, $this->stock, $this->cash, $seq, $this->authz, $this->pin, $this->tenant, $this->customers, $ledger, $this->patientRecords);
         $this->presence = new \Sanara\Modules\Requests\PresenceService($db, $tdb, $this->tenant, $clock);
         $this->dashboard = new \Sanara\Modules\Tenants\DashboardService($db, $tdb, $this->tenant, $clock, $this->authz, $this->cash, $this->stock, $this->presence);
         $this->escalation = new \Sanara\Modules\Requests\EscalationService($db, $tdb, $this->tenant, $clock, $this->jobs, $this->sms, $ledger);

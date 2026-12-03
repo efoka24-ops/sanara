@@ -19,6 +19,28 @@ interface CartLine {
   qty: number;
   discountBp: number;
   stock: number | null;
+  /** US17 : ligne de l'ordonnance délivrée (reste à délivrer suivi). */
+  rxLine?: string;
+}
+interface Prescription {
+  id: string;
+  number: string;
+  prescriber: string;
+  patient_name: string;
+  lines: {
+    id: string;
+    product_id: string | null;
+    product_name: string | null;
+    label: string;
+    remaining: number;
+    sale_price: number | null;
+    vat_bp: number;
+    regulatory_status: string | null;
+  }[];
+}
+interface AllergyMatch {
+  product: string;
+  allergy: string;
 }
 interface Account {
   id: string;
@@ -111,6 +133,48 @@ export function PosPage() {
   const [pickup, setPickup] = useState<Pickup | null>(null);
   const [askPickup, setAskPickup] = useState<string | null>(null);
   const [pickupError, setPickupError] = useState<string | null>(null);
+  // US17 : ordonnance enregistrée à délivrer (lien « Délivrer à la caisse » du dossier patient).
+  const [rxDoc, setRxDoc] = useState<{ id: string; number: string; patient: string } | null>(null);
+  const [allergy, setAllergy] = useState<AllergyMatch[] | null>(null);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('ordonnance');
+    if (!id) return;
+    api<Prescription>('GET', `/app/prescriptions/${encodeURIComponent(id)}`)
+      .then((p) => {
+        setRxDoc({ id: p.id, number: p.number, patient: p.patient_name });
+        setCart(
+          p.lines
+            .filter((l) => l.product_id && l.remaining > 0 && l.sale_price !== null)
+            .map((l) => ({
+              product: {
+                id: l.product_id!,
+                name: l.product_name ?? l.label,
+                dci: null,
+                strength: null,
+                form: null,
+                sale_price: l.sale_price!,
+                vat_bp: l.vat_bp,
+                regulatory_status: l.regulatory_status ?? 'free',
+              },
+              qty: l.remaining,
+              discountBp: 0,
+              stock: null,
+              rxLine: l.id,
+            })),
+        );
+        setCustomer(p.patient_name);
+        setRx({
+          ref: p.number,
+          prescriber: p.prescriber,
+          patient: p.patient_name,
+          pharmacist: '',
+          pin: '',
+        });
+      })
+      .catch((e) => setError(errText(e)));
+    // Une seule fois, à l'ouverture de la caisse depuis le dossier patient.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Comptes proposés pendant la saisie du client (F8).
   useEffect(() => {
@@ -268,10 +332,17 @@ export function PosPage() {
   const paid = payments.reduce((s, p) => s + p.amount, 0);
   const remaining = Math.max(0, total - paid);
 
-  async function confirm() {
+  async function confirm(allergyAck = false) {
     setError(null);
     const body: Record<string, unknown> = {
-      lines: cart.map((l) => ({ product_id: l.product.id, qty: l.qty, discount_bp: l.discountBp })),
+      lines: cart.map((l) => ({
+        product_id: l.product.id,
+        qty: l.qty,
+        discount_bp: l.discountBp,
+        prescription_line_id: l.rxLine,
+      })),
+      prescription_id: rxDoc?.id,
+      allergy_ack: allergyAck || undefined,
       payments: rows.map((r) => ({
         method: r.method,
         amount: Number(r.amount),
@@ -291,12 +362,20 @@ export function PosPage() {
       setDone(sale);
       setPaying(false);
       setPickup(null);
+      setRxDoc(null);
+      setAllergy(null);
       setCart([]);
       setCustomer('');
       setAccount(null);
       setRx({ ref: '', prescriber: '', patient: '', pharmacist: '', pin: '' });
       setDoc({ title: sale.number, path: `/app/sales/${sale.id}/receipt` });
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'allergy_alert') {
+        // L'alerte passe devant le règlement ; les montants saisis restent pour la suite.
+        setPaying(false);
+        setAllergy((e.details.matches ?? []) as AllergyMatch[]);
+        return;
+      }
       if (e instanceof ApiError && e.code === 'discount_needs_approval') {
         setAppr({ needed: true, user: '', pin: '' });
         loadManagers();
@@ -470,6 +549,9 @@ export function PosPage() {
           <h1>{t('pos.title')}</h1>
           <span className="muted">{session.station}</span>
         </div>
+        {rxDoc && (
+          <p className="notice">{t('rx.banner', { number: rxDoc.number, name: rxDoc.patient })}</p>
+        )}
         {pickup ? (
           <p className="notice row">
             <span>{t('pickup.banner', { number: pickup.number, name: pickup.first_name })}</span>
@@ -628,6 +710,31 @@ export function PosPage() {
           </p>
         )}
       </aside>
+
+      {allergy && (
+        <Modal title={t('rx.allergyTitle')} onClose={() => setAllergy(null)}>
+          <div className="stack">
+            <div role="alert" className="notice notice--danger">
+              {t('rx.allergyLead')}
+              <ul>
+                {allergy.map((a) => (
+                  <li key={a.product}>
+                    <b>{a.product}</b> · {t('rx.allergyOn', { allergy: a.allergy })}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="actions">
+              <Button variant="secondary" onClick={() => setAllergy(null)}>
+                {t('rx.allergyBack')}
+              </Button>
+              <Button variant="danger" onClick={() => void confirm(true)}>
+                {t('rx.allergyAck')}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {askPickup !== null && (
         <Modal title={t('pickup.open')} onClose={() => setAskPickup(null)}>
@@ -863,7 +970,7 @@ export function PosPage() {
             <Button variant="secondary" onClick={() => setPaying(false)}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={confirm} disabled={!result}>
+            <Button onClick={() => void confirm()} disabled={!result}>
               {t('pay.confirm')}
             </Button>
           </div>

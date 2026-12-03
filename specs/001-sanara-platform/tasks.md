@@ -417,12 +417,12 @@ MVP 1 : US1→US8, US10→US12, US27, US28 · MVP 2 : US18, US19, US21→US24, U
 
 ## Phase 29 : V2 - US17 Patients, ordonnances, registre (P2)
 
-- [ ] T234 [P] [US17] Modèles `Patient`, `Prescription`, `PrescriptionLine`, `ControlledRegisterEntry`
-- [ ] T235 **[TDD]** [US17] Tests : registre stupéfiants, délivrance partielle, alerte allergie bloquante, anonymisation sur effacement
-- [ ] T236 [US17] CRUD patients et saisie d'ordonnance avec scan joint (`apps/web/src/app/(pharmacy)/patients/`)
-- [ ] T237 [US17] Registre des stupéfiants/psychotropes consultable et exportable
-- [ ] T238 [US17] Contrôle des allergies à la délivrance et historique de délivrance
-- [ ] T239 [US17] Rétention et anonymisation selon la politique du pays
+- [x] T234 [P] [US17] Modèles `Patient`, `Prescription`, `PrescriptionLine`, `ControlledRegisterEntry` (patients, ordonnances et lignes avec reste à délivrer, registre des stupéfiants (migration 0028) ; ventes reliées au patient et à l’ordonnance)
+- [x] T235 **[TDD]** [US17] Tests : registre stupéfiants, délivrance partielle, alerte allergie bloquante, anonymisation sur effacement (tests PatientRecordHttpTest : registre, délivrance partielle, allergie bloquante à acquitter, anonymisation sans toucher aux montants)
+- [x] T236 [US17] CRUD patients et saisie d'ordonnance avec scan joint (`apps/web/src/app/(pharmacy)/patients/`) (écran Patients : fiche (allergies, traitements, antécédents, consentement), ordonnance avec scan chiffré, « Délivrer à la caisse » qui charge le reste à délivrer)
+- [x] T237 [US17] Registre des stupéfiants/psychotropes consultable et exportable (registre des stupéfiants : une ligne par lot délivré (pharmacien, patient, prescripteur, ordonnance), consultable par période et exportable en CSV)
+- [x] T238 [US17] Contrôle des allergies à la délivrance et historique de délivrance (alerte allergie bloquante à la caisse (nom, DCI et classes : pénicillines, sulfamides, AINS…), à acquitter ; historique de délivrance du patient)
+- [x] T239 [US17] Rétention et anonymisation selon la politique du pays (effacement à la demande : identité et santé effacées, ventes conservées sans le nom ; refusé tant que le registre doit être conservé (10 ans))
 
 ## Phase 30 : V2 - US30 Tableaux de bord et rapports (P2)
 

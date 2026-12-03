@@ -7,6 +7,7 @@ import { CatalogPage } from './pages/CatalogPage';
 import { StockPage } from './pages/StockPage';
 import { PurchasesPage } from './pages/PurchasesPage';
 import { ReportsPage } from './pages/ReportsPage';
+import { PatientsPage } from './pages/PatientsPage';
 import { InventoryPage } from './pages/InventoryPage';
 import { PosPage } from './pages/PosPage';
 import { SalesPage } from './pages/SalesPage';
@@ -85,6 +86,7 @@ export function Router() {
                       <Route path="stock" element={<StockPage />} />
                       <Route path="achats" element={<PurchasesPage />} />
                       <Route path="rapports" element={<ReportsPage />} />
+                      <Route path="patients" element={<PatientsPage />} />
                       <Route path="stock/inventaire" element={<InventoryPage />} />
                       <Route path="caisse" element={<PosPage />} />
                       <Route path="ventes" element={<SalesPage />} />

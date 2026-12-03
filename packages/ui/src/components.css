@@ -199,6 +199,9 @@
   padding: 30px 34px;
   width: min(600px, 92vw);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+  /* Une fenêtre plus haute que l'écran défile : ses boutons restent atteignables. */
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
 }
 .sa-modal__title {
   font: 800 24px var(--sa-font-display, 'Bricolage Grotesque', sans-serif);

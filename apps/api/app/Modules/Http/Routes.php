@@ -563,6 +563,37 @@ final class Routes
             })->add($perm('stock.write'));
             $g->get('/stock/products/{id}/lots', fn (Request $q, Response $r, array $a) => $json($r, ['items' => $s->stock->listLots($a['id'])]))->add($perm('stock.read'));
             $g->get('/stock/products/{id}/on-hand', fn (Request $q, Response $r, array $a) => $json($r, $s->stock->onHand($a['id'])))->add($perm('stock.read'));
+            // --- Patients, ordonnances et registre (US17) ---
+            $g->get('/patients', fn (Request $q, Response $r) => $json($r, ['items' => $s->patientRecords->search((string) ($q->getQueryParams()['q'] ?? ''))]))->add($perm('patients.read'));
+            $g->post('/patients', fn (Request $q, Response $r) => $json($r, ['id' => $s->patientRecords->save(null, $body($q), $actor($q))], 201))->add($perm('patients.write'));
+            $g->get('/patients/{id}', fn (Request $q, Response $r, array $a) => $json($r, $s->patientRecords->get($a['id'])))->add($perm('patients.read'));
+            $g->put('/patients/{id}', function (Request $q, Response $r, array $a) use ($s, $body, $actor) {
+                $s->patientRecords->save($a['id'], $body($q), $actor($q));
+                return $r->withStatus(204);
+            })->add($perm('patients.write'));
+            $g->post('/patients/{id}/anonymize', function (Request $q, Response $r, array $a) use ($s, $actor) {
+                $s->patientRecords->anonymize($a['id'], $actor($q));
+                return $r->withStatus(204);
+            })->add($perm('patients.write'));
+            $g->get('/patients/{id}/history', fn (Request $q, Response $r, array $a) => $json($r, ['items' => $s->patientRecords->history($a['id'])]))->add($perm('patients.read'));
+            $g->post('/patients/{id}/allergy-check', fn (Request $q, Response $r, array $a) => $json($r, ['matches' => $s->patientRecords->allergyMatches($a['id'], array_map('strval', (array) ($body($q)['product_ids'] ?? [])))]))->add($perm('sales.create'));
+            $g->post('/patients/{id}/prescriptions', fn (Request $q, Response $r, array $a) => $json($r, ['id' => $s->patientRecords->addPrescription($a['id'], $body($q), $actor($q))], 201))->add($perm('patients.write'));
+            $g->get('/prescriptions/{id}', fn (Request $q, Response $r, array $a) => $json($r, $s->patientRecords->prescription($a['id'])))->add($perm('sales.create'));
+            $g->get('/prescriptions/{id}/scan', function (Request $q, Response $r, array $a) use ($s) {
+                $f = $s->patientRecords->scan($a['id']);
+                $r->getBody()->write($f['bytes']);
+                return $r->withHeader('Content-Type', $f['mime'])->withHeader('Cache-Control', 'private, no-store');
+            })->add($perm('patients.read'));
+            $g->get('/register', function (Request $q, Response $r) use ($s, $json) {
+                $p = $q->getQueryParams();
+                $from = (string) ($p['from'] ?? date('Y-m-01'));
+                $to = (string) ($p['to'] ?? date('Y-m-d'));
+                if (($p['format'] ?? '') === 'csv') {
+                    $r->getBody()->write($s->patientRecords->registerCsv($from, $to));
+                    return $r->withHeader('Content-Type', 'text/csv; charset=utf-8')->withHeader('Content-Disposition', "attachment; filename=\"registre-stupefiants-$from-$to.csv\"");
+                }
+                return $json($r, ['items' => $s->patientRecords->register($from, $to)]);
+            })->add($perm('narcotics.dispense'));
             // --- Rapports (US30, C5) : un caissier ne voit que ses ventes ---
             $g->get('/reports/sales', function (Request $q, Response $r) use ($s, $json, $actor, $tenantId) {
                 $user = $actor($q);

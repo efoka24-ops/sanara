@@ -31,6 +31,7 @@ final class SalesService
         private readonly TenantContext $ctx,
         private readonly CustomerService $customers,
         private readonly \Sanara\Modules\Requests\RequestLedger $requests,
+        private readonly ?\Sanara\Modules\Patients\PatientService $patients = null,
     ) {
     }
 
@@ -64,8 +65,15 @@ final class SalesService
         }
         $approver = $needsApproval ? $this->approver($in['approver'] ?? null, $userId) : null;
 
-        $regulated = array_filter($lines, static fn ($l) => $l['status'] !== 'free');
+        // US17 : patient (allergies acquittées) et ordonnance enregistrée, qui complète les informations exigées.
+        $patientCtx = $this->patients?->beforeSale($in) ?? ['patient' => null, 'prescription' => null, 'lines' => []];
         $presc = (array) ($in['prescription'] ?? []);
+        if ($patientCtx['prescription'] !== null) {
+            $presc += ['ref' => $patientCtx['prescription']['number'], 'prescriber' => $patientCtx['prescription']['prescriber'], 'patient_name' => $patientCtx['prescription']['patient_name']];
+        } elseif ($patientCtx['patient'] !== null) {
+            $presc += ['patient_name' => trim($patientCtx['patient']['first_name'] . ' ' . $patientCtx['patient']['last_name'])];
+        }
+        $regulated = array_filter($lines, static fn ($l) => $l['status'] !== 'free');
         $pharmacist = null;
         if ($regulated !== []) {
             foreach (['ref', 'prescriber', 'patient_name'] as $f) {
@@ -94,7 +102,7 @@ final class SalesService
         $name = $customer === '' ? $this->str($in['customer_name'] ?? null, 120) : (string) $this->customers->get($customer)['name'];
 
         $id = Ulid::generate();
-        $this->db->transaction(function () use ($id, $in, $userId, $session, $lines, $total, $settle, $presc, $pharmacist, $approver, $credit, $customer, $name, $request): void {
+        $this->db->transaction(function () use ($id, $in, $userId, $session, $lines, $total, $settle, $presc, $pharmacist, $approver, $credit, $customer, $name, $request, $patientCtx): void {
             // En premier : le plafond est vérifié sur le compte verrouillé.
             if ($credit > 0) {
                 $this->customers->charge($customer, $credit, $id, $userId);
@@ -107,14 +115,20 @@ final class SalesService
                 'gross_total' => array_sum(array_column($lines, 'gross')), 'discount_total' => array_sum(array_column($lines, 'discount')), 'total' => $total, 'vat_total' => array_sum(array_column($lines, 'vat')),
                 'customer_name' => $name, 'customer_id' => $customer === '' ? null : $customer, 'prescription_ref' => $this->str($presc['ref'] ?? null, 60), 'prescriber' => $this->str($presc['prescriber'] ?? null, 120),
                 'patient_name' => $this->str($presc['patient_name'] ?? null, 120), 'pharmacist_id' => $pharmacist, 'discount_approved_by' => $approver, 'printed_count' => 0, 'created_at' => $now,
+                'patient_id' => $patientCtx['patient']['id'] ?? null, 'prescription_id' => $patientCtx['prescription']['id'] ?? null,
             ]);
-            foreach ($lines as $l) {
+            $issued = [];
+            foreach ($lines as $i => $l) {
                 $this->tdb->insert('sale_lines', [
                     'id' => Ulid::generate(), 'sale_id' => $id, 'product_id' => $l['product_id'], 'name' => $l['name'], 'regulatory_status' => $l['status'], 'qty' => $l['qty'], 'unit_price' => $l['unit_price'],
                     'discount_bp' => $l['discount_bp'], 'vat_bp' => $l['vat_bp'], 'line_total' => $l['total'], 'vat_amount' => $l['vat'],
+                    'prescription_line_id' => $patientCtx['lines'][$i] ?? null,
                 ]);
-                $this->stock->issue($l['product_id'], $l['qty'], 'sale', 'sale', $id, $userId, 'Vente ' . $number);
+                $issued[$i] = ['status' => $l['status'], 'product_id' => $l['product_id'], 'name' => $l['name'], 'qty' => $l['qty'],
+                    'allocations' => $this->stock->issue($l['product_id'], $l['qty'], 'sale', 'sale', $id, $userId, 'Vente ' . $number)];
             }
+            // US17 : reste à délivrer et registre des stupéfiants.
+            $this->patients?->afterSale($patientCtx, $id, $issued, ['ref' => $presc['ref'] ?? null, 'prescriber' => $presc['prescriber'] ?? null, 'patient_name' => $presc['patient_name'] ?? null], $pharmacist);
             if ($request !== '') {
                 $this->requests->pickedUp($request, $id, $userId);
             }
