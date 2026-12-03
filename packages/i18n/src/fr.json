@@ -1131,5 +1131,8 @@
   "start.go": "Y aller",
   "start.hide": "Masquer",
   "pub.requestsClosed": "Cette pharmacie ne reçoit pas d’ordonnances en ligne : appelez-la ou passez au comptoir.",
-  "errors.requests_closed": "Cette pharmacie ne reçoit pas d’ordonnances en ligne pour le moment."
+  "errors.requests_closed": "Cette pharmacie ne reçoit pas d’ordonnances en ligne pour le moment.",
+  "pickup.keypad": "Pavé numérique",
+  "pickup.erase": "Effacer",
+  "pickup.scanHint": "Ou scannez le QR code du téléphone du client : le lecteur saisit le code dans le champ."
 }

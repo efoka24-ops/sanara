@@ -2058,3 +2058,33 @@ g:hover > .chart__bar {
   align-items: center;
   gap: 12px;
 }
+
+/* K1 : pavé de saisie du code de retrait. */
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  max-width: 320px;
+}
+.keypad__key {
+  min-height: 56px;
+  border-radius: 12px;
+  border: 1px solid var(--sa-line, #dfe7e2);
+  background: var(--sa-surface);
+  font: 700 22px var(--sa-font-display);
+  color: var(--sa-ink);
+  cursor: pointer;
+}
+.keypad__key:active {
+  background: var(--sa-green-100);
+}
+.keypad__key--ok {
+  background: var(--sa-green-900);
+  color: #fff;
+  border-color: var(--sa-green-900);
+  font-size: 18px;
+}
+.keypad__key:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

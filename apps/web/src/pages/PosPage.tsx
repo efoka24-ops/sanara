@@ -645,6 +645,26 @@ export function PosPage() {
               value={askPickup}
               onChange={(e) => setAskPickup(e.target.value.toUpperCase())}
             />
+            {/* K1 : pavé tactile ; un lecteur de QR code saisit le code dans le champ ci-dessus. */}
+            <div className="keypad" role="group" aria-label={t('pickup.keypad')}>
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'].map((k) => (
+                <button
+                  key={k}
+                  type={k === 'OK' ? 'submit' : 'button'}
+                  className={`keypad__key${k === 'OK' ? ' keypad__key--ok' : ''}`}
+                  aria-label={k === '⌫' ? t('pickup.erase') : undefined}
+                  disabled={k === 'OK' && askPickup.trim() === ''}
+                  onClick={
+                    k === 'OK'
+                      ? undefined
+                      : () => setAskPickup(k === '⌫' ? askPickup.slice(0, -1) : askPickup + k)
+                  }
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+            <p className="muted">{t('pickup.scanHint')}</p>
             {pickupError && (
               <div role="alert" className="form-error">
                 {pickupError}

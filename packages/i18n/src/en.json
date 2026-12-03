@@ -1131,5 +1131,8 @@
   "start.go": "Go",
   "start.hide": "Hide",
   "pub.requestsClosed": "This pharmacy does not take prescriptions online: call or visit the counter.",
-  "errors.requests_closed": "This pharmacy is not taking prescriptions online right now."
+  "errors.requests_closed": "This pharmacy is not taking prescriptions online right now.",
+  "pickup.keypad": "Keypad",
+  "pickup.erase": "Erase",
+  "pickup.scanHint": "Or scan the QR code on the customer’s phone: the scanner types the code into the field."
 }

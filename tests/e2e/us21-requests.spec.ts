@@ -124,8 +124,15 @@ test('US21-US23 : ordonnance envoyée, devis du pharmacien, validation, retrait 
   await till.getByLabel('Code du patient').fill('Z0000');
   await till.getByRole('button', { name: 'Retrouver la commande' }).click();
   await expect(till.getByText('Code inconnu, déjà utilisé ou expiré.')).toBeVisible();
-  await till.getByLabel('Code du patient').fill(code.toLowerCase());
-  await till.getByRole('button', { name: 'Retrouver la commande' }).click();
+  // K1 : la lettre au clavier, les chiffres au pavé.
+  await till.getByLabel('Code du patient').fill(code[0]!.toLowerCase());
+  const keypad = till.getByRole('group', { name: 'Pavé numérique' });
+  for (const digit of code.slice(1))
+    await keypad.getByRole('button', { name: digit, exact: true }).click();
+  await keypad.getByRole('button', { name: '9', exact: true }).click();
+  await keypad.getByRole('button', { name: 'Effacer' }).click();
+  await expect(till.getByLabel('Code du patient')).toHaveValue(code);
+  await keypad.getByRole('button', { name: 'OK' }).click();
   await expect(till.getByText(`Retrait ${number} · Aïssatou`)).toBeVisible();
   await expect(till.getByLabel(`Qté ${name}`)).toBeDisabled();
   await expect(till.locator('.pos__total b').first()).toContainText(/5\s000/);
