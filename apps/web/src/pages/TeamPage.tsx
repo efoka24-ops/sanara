@@ -17,10 +17,27 @@ interface Member {
   phone: string | null;
   role_code: string;
   status: string;
+  max_discount_bp: number | null;
+  last_login_at: string | null;
   permissions?: string[];
   permission_overrides?: Array<{ permission_code: string; granted: boolean }>;
 }
 const ROLES = ['pharmacist', 'storekeeper', 'preparateur', 'cashier', 'accountant'];
+/** H7 : droits principaux de chaque rôle, rappelés à la création du compte. */
+const RIGHTS: Record<string, Record<string, boolean>> = {
+  cashier: { sell: true, pickup: true, cancel: false, back: false },
+  pharmacist: { sell: true, pickup: true, cancel: true, back: true },
+  preparateur: { sell: true, pickup: true, cancel: false, back: false },
+  storekeeper: { sell: false, pickup: false, cancel: false, back: true },
+  accountant: { sell: false, pickup: false, cancel: false, back: true },
+};
+const when = (s: string | null) =>
+  s
+    ? new Date(s.replace(' ', 'T') + 'Z').toLocaleString(undefined, {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      })
+    : null;
 const TEAM_TOGGLES = ['sales.cancel', 'sales.discount', 'narcotics.dispense', 'finance.read'];
 const TONE: Record<string, 'ok' | 'wait' | 'neutral'> = {
   active: 'ok',
@@ -33,7 +50,7 @@ export function TeamPage() {
   const toast = useToast();
   const [members, setMembers] = useState<Member[]>([]);
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ name: '', email: '', phone: '', role: 'cashier' });
+  const [f, setF] = useState({ name: '', email: '', phone: '', role: 'cashier', discount: '5' });
   const [err, setErr] = useState<Record<string, string>>({});
   const [stations, setStations] = useState<Station[]>([]);
   const load = () =>
@@ -60,10 +77,19 @@ export function TeamPage() {
   }
   async function create() {
     try {
-      await api('POST', '/app/team', f);
+      const { id } = await api<{ id: string }>('POST', '/app/team', {
+        name: f.name,
+        email: f.email,
+        phone: f.phone || null,
+        role: f.role,
+      });
+      if (f.discount.trim() !== '' && RIGHTS[f.role]?.sell)
+        await api('PUT', `/app/team/${id}/discount`, {
+          max_discount_bp: Math.round(Number(f.discount.replace(',', '.')) * 100),
+        });
       toast(t('team.invited'));
       setOpen(false);
-      setF({ name: '', email: '', phone: '', role: 'cashier' });
+      setF({ name: '', email: '', phone: '', role: 'cashier', discount: '5' });
       setErr({});
       await load();
     } catch (e) {
@@ -84,13 +110,44 @@ export function TeamPage() {
         columns={[
           {
             key: 'e',
-            header: t('team.email'),
+            header: t('team.member'),
             render: (m) => (
               <>
-                <b>{m.email}</b>
-                {m.display_name && <div className="muted">{m.display_name}</div>}
+                <b>{m.display_name ?? m.email}</b>
+                {m.display_name && <div className="muted">{m.email}</div>}
               </>
             ),
+          },
+          {
+            key: 'l',
+            header: t('team.lastLogin'),
+            render: (m) =>
+              when(m.last_login_at) ?? <span className="muted">{t('team.never')}</span>,
+          },
+          {
+            key: 'd',
+            header: t('team.discountCap'),
+            render: (m) =>
+              m.role_code === 'owner' ? (
+                ''
+              ) : (
+                <input
+                  className="cell-input"
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={0.5}
+                  aria-label={t('team.discountFor', { name: m.display_name ?? m.email })}
+                  placeholder={t('team.discountDefault')}
+                  defaultValue={m.max_discount_bp === null ? '' : m.max_discount_bp / 100}
+                  onBlur={(e) => {
+                    const v = e.target.value.trim();
+                    const bp = v === '' ? null : Math.round(Number(v) * 100);
+                    if (bp !== m.max_discount_bp)
+                      void run(api('PUT', `/app/team/${m.id}/discount`, { max_discount_bp: bp }));
+                  }}
+                />
+              ),
           },
           {
             key: 'r',
@@ -221,17 +278,59 @@ export function TeamPage() {
               onChange={(e) => setF({ ...f, phone: e.target.value })}
               error={err.phone ? t('apply.invalid') : undefined}
             />
-            <select
-              value={f.role}
-              onChange={(e) => setF({ ...f, role: e.target.value })}
-              aria-label={t('team.role')}
-            >
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
+            <fieldset className="role-pick">
+              <legend className="sa-field__label">{t('team.role')}</legend>
+              {['cashier', 'storekeeper', 'pharmacist', 'preparateur', 'accountant'].map((r) => (
+                <label key={r} className={`chip${f.role === r ? ' chip--on' : ''}`}>
+                  <input
+                    type="radio"
+                    name="role"
+                    className="sr-only"
+                    checked={f.role === r}
+                    onChange={() => setF({ ...f, role: r })}
+                  />
                   {t(`role.${r}`)}
-                </option>
+                </label>
               ))}
-            </select>
+            </fieldset>
+            <section className="panel" aria-labelledby="rights-title">
+              <h3 id="rights-title">{t('team.rightsOf', { role: t(`role.${f.role}`) })}</h3>
+              <dl className="rights">
+                {(['sell', 'pickup'] as const).map((k) => (
+                  <div key={k}>
+                    <dt>{t(`team.right.${k}`)}</dt>
+                    <dd>{t(RIGHTS[f.role]?.[k] ? 'common.yes' : 'common.no')}</dd>
+                  </div>
+                ))}
+                {RIGHTS[f.role]?.sell && (
+                  <div>
+                    <dt>
+                      <label htmlFor="new-discount">{t('team.right.discount')}</label>
+                    </dt>
+                    <dd>
+                      <input
+                        id="new-discount"
+                        className="cell-input"
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={0.5}
+                        value={f.discount}
+                        onChange={(e) => setF({ ...f, discount: e.target.value })}
+                      />{' '}
+                      %
+                    </dd>
+                  </div>
+                )}
+                {(['cancel', 'back'] as const).map((k) => (
+                  <div key={k}>
+                    <dt>{t(`team.right.${k}`)}</dt>
+                    <dd>{t(RIGHTS[f.role]?.[k] ? 'common.yes' : 'common.no')}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="muted">{t('team.activationHint')}</p>
+            </section>
             <div className="actions">
               <Button variant="secondary" onClick={() => setOpen(false)}>
                 {t('common.cancel')}

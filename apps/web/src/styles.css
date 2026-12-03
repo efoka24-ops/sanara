@@ -2088,3 +2088,45 @@ g:hover > .chart__bar {
   opacity: 0.45;
   cursor: default;
 }
+
+/* H7 : création d'un membre. */
+.role-pick {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.role-pick legend {
+  margin-bottom: 6px;
+}
+.role-pick .chip {
+  cursor: pointer;
+}
+.rights {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.rights > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--sa-line, #e6ece8);
+  padding: 6px 0;
+}
+.rights dt {
+  color: var(--sa-muted);
+}
+.rights dd {
+  margin: 0;
+  font-weight: 600;
+}
+.cell-input {
+  width: 5.5rem;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--sa-line, #dfe7e2);
+  font: inherit;
+}

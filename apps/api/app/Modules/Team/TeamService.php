@@ -37,7 +37,12 @@ final class TeamService
     /** @return list<array<string, mixed>> */
     public function members(string $tenantId): array
     {
-        $members = $this->db->all('SELECT id, email, display_name, phone, role_code, status, created_at FROM users WHERE tenant_id = ? AND deleted_at IS NULL ORDER BY created_at', [$tenantId]);
+        $members = $this->db->all(
+            'SELECT u.id, u.email, u.display_name, u.phone, u.role_code, u.status, u.created_at, u.max_discount_bp,
+                    (SELECT MAX(r.created_at) FROM refresh_tokens r WHERE r.user_id = u.id) AS last_login_at
+             FROM users u WHERE u.tenant_id = ? AND u.deleted_at IS NULL ORDER BY u.created_at',
+            [$tenantId],
+        );
         foreach ($members as &$member) {
             $overrides = $this->db->all('SELECT permission_code, granted FROM user_permission_overrides WHERE user_id = ?', [(string) $member['id']]);
             $member['permissions'] = $this->authz->permissionsFor((string) $member['id']);
@@ -116,6 +121,17 @@ final class TeamService
         $this->member($tenantId, $userId);
         $this->db->execute("UPDATE users SET status = 'active', updated_at = ? WHERE id = ? AND status = 'disabled'", [$this->clock->stamp(), $userId]);
         $this->audit->record('team.reactivate', ['tenant_id' => $tenantId, 'user_id' => $actorId, 'entity' => 'user', 'entity_id' => $userId]);
+    }
+
+    /** T302 (H7) : plafond de remise propre au membre (points de base), ou null pour suivre celui de l'officine. */
+    public function setDiscountCap(string $tenantId, string $actorId, string $userId, mixed $bp): void
+    {
+        $this->member($tenantId, $userId);
+        if ($bp !== null && (!is_int($bp) || $bp < 0 || $bp > 10000)) {
+            throw new ApiException('validation_failed', 422, ['fields' => ['max_discount_bp' => 'range']]);
+        }
+        $this->db->execute('UPDATE users SET max_discount_bp = ?, updated_at = ? WHERE id = ?', [$bp, $this->clock->stamp(), $userId]);
+        $this->audit->record('team.discount_cap', ['tenant_id' => $tenantId, 'user_id' => $actorId, 'entity' => 'user', 'entity_id' => $userId, 'after' => ['max_discount_bp' => $bp]]);
     }
 
     public function setOverride(string $tenantId, string $actorId, string $userId, string $permission, bool $granted): void

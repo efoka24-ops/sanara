@@ -120,6 +120,27 @@ final class SalesHttpTest extends TestCase
         $this->assertSame(201, $this->call('POST', '/app/sales', $within, $cashier)[0], 'dans le plafond de 10 % : sans validation');
     }
 
+    /** T302 (H7) : remise plafonnée par membre, plus basse que celle de l'officine ; au-delà, PIN d'un responsable. */
+    public function testAMemberCanHaveALowerDiscountCap(): void
+    {
+        $owner = $this->tok('owner');
+        $cashier = $this->tok('cashier');
+        $pid = $this->product($owner, 'Vitamine C', 'free', 2000);
+        $this->call('POST', '/app/cash/open', ['station' => 'C1', 'opening_float' => 0], $cashier);
+        $this->assertSame(204, $this->call('PUT', "/app/team/{$this->ids['cashier']}/discount", ['max_discount_bp' => 500], $owner)[0]);
+        $this->assertSame(422, $this->call('PUT', "/app/team/{$this->ids['cashier']}/discount", ['max_discount_bp' => 12000], $owner)[0]);
+        $this->assertSame(403, $this->call('PUT', "/app/team/{$this->ids['cashier']}/discount", ['max_discount_bp' => 900], $cashier)[0]);
+        $sale = fn (int $bp) => $this->call('POST', '/app/sales', ['lines' => [['product_id' => $pid, 'qty' => 1, 'discount_bp' => $bp]], 'payments' => [['method' => 'cash', 'amount' => 2000]]], $cashier);
+        $this->assertSame(201, $sale(500)[0], '5 % : dans son plafond');
+        $this->assertSame('discount_needs_approval', $sale(800)[1]['error']['code'], '8 % : sous le plafond de l’officine mais au-dessus du sien');
+        $this->call('PUT', "/app/team/{$this->ids['cashier']}/discount", ['max_discount_bp' => null], $owner);
+        $this->assertSame(201, $sale(800)[0], 'sans plafond propre : celui de l’officine');
+        [, $team] = $this->call('GET', '/app/team', null, $owner);
+        $me = array_values(array_filter($team['members'], fn ($m) => $m['id'] === $this->ids['cashier']))[0];
+        $this->assertArrayHasKey('last_login_at', $me);
+        $this->assertNotNull($me['last_login_at']);
+    }
+
     public function testRegulatedProductNeedsPrescriptionAndDispensingPharmacist(): void
     {
         $owner = $this->tok('owner');

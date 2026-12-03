@@ -54,7 +54,7 @@ final class SalesService
                 $lines[$i] = array_merge($l, ['unit_price' => $price], SaleMath::line($l['qty'], $price, 0, $l['vat_bp']));
             }
         }
-        $maxBp = $this->maxDiscountBp();
+        $maxBp = $this->maxDiscountBp($userId);
         $needsApproval = false;
         foreach ($lines as $l) {
             if ($l['discount_bp'] > 0 && !$this->authz->can($userId, 'sales.discount')) {
@@ -394,10 +394,13 @@ final class SalesService
         return $out;
     }
 
-    private function maxDiscountBp(): int
+    /** Plafond de remise sans validation : celui de l'officine, abaissé par celui du membre (T302, H7) s'il en a un. */
+    private function maxDiscountBp(?string $userId = null): int
     {
         $r = $this->tdb->select('tenant_settings', ['setting_key' => 'max_discount_bp'], null, 1)[0] ?? null;
-        return $r === null ? 1000 : (int) json_decode((string) $r['setting_value'], true);
+        $tenant = $r === null ? 1000 : (int) json_decode((string) $r['setting_value'], true);
+        $own = $userId === null ? null : ($this->db->one('SELECT max_discount_bp FROM users WHERE id = ?', [$userId])['max_discount_bp'] ?? null);
+        return $own === null ? $tenant : min($tenant, (int) $own);
     }
 
     /** Remise au-delà du plafond : l'acteur doit avoir le droit, ou un responsable valide par PIN. */

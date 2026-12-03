@@ -743,7 +743,11 @@ final class Routes
             $g->post('/generic-groups', fn (Request $q, Response $r) => $json($r, ['id' => $s->catalog->createGroup((string) ($body($q)['name'] ?? ''))], 201))->add($perm('products.write'));
 
             $g->get('/team', fn (Request $q, Response $r) => $json($r, ['members' => $s->team->members($tenantId($q))]))->add($perm('team.manage'));
-            $g->get('/stations', fn (Request $q, Response $r) => $json($r, ['stations' => $s->stations->list($tenantId($q))]))->add($perm('team.manage'));
+            $g->put('/team/{id}/discount', function (Request $q, Response $r, array $a) use ($s, $body, $tenantId, $actor) {
+                $s->team->setDiscountCap($tenantId($q), $actor($q), $a['id'], $body($q)['max_discount_bp'] ?? null);
+                return $r->withStatus(204);
+            })->add($perm('team.manage'));
+            $g->get('/stations', fn(Request $q, Response $r) => $json($r, ['stations' => $s->stations->list($tenantId($q))]))->add($perm('team.manage'));
             $g->post('/stations/{id}/revoke', function (Request $q, Response $r, array $a) use ($s, $tenantId, $actor) {
                 $s->stations->revoke($tenantId($q), $actor($q), $a['id']);
                 return $r->withStatus(204);
