@@ -60,6 +60,7 @@ final class Services
     public readonly \Sanara\Modules\Catalog\ReferenceCatalog $reference;
     public readonly StockService $stock;
     public readonly \Sanara\Modules\Purchases\PurchaseService $purchases;
+    public readonly \Sanara\Modules\Reports\ReportService $reports;
     public readonly \Sanara\Modules\Stock\InventoryService $inventory;
     public readonly \Sanara\Modules\Sales\SalesService $sales;
     public readonly \Sanara\Modules\Sales\CashService $cash;
@@ -145,6 +146,7 @@ final class Services
         $this->reference = new \Sanara\Modules\Catalog\ReferenceCatalog($db, $this->catalog);
         $this->stock = new StockService($db, $tdb, $clock, $this->tenant);
         $this->purchases = new \Sanara\Modules\Purchases\PurchaseService($db, $tdb, $this->tenant, $clock, $this->stock, $this->jobs);
+        $this->reports = new \Sanara\Modules\Reports\ReportService($db, $this->tenant, $clock, $this->stock, $this->jobs);
         $this->inventory = new \Sanara\Modules\Stock\InventoryService($db, $tdb, $clock);
         $seq = new \Sanara\Modules\Sales\Sequences($db, $tdb);
         $this->cash = new \Sanara\Modules\Sales\CashService($db, $tdb, $clock, $seq);
@@ -175,6 +177,8 @@ final class Services
                 $n += $r['expiry_alerts'] + $r['stock_alerts'] + $r['expired_blocked'];
                 // US16 : rappel des échéances fournisseurs proches.
                 $n += $this->purchases->remindDebts();
+                // US30 : rapport de la semaine envoyé au titulaire le lundi.
+                $n += $this->reports->sendWeekly();
             } finally {
                 $this->tenant->clear();
             }

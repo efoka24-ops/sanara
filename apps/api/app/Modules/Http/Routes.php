@@ -563,6 +563,29 @@ final class Routes
             })->add($perm('stock.write'));
             $g->get('/stock/products/{id}/lots', fn (Request $q, Response $r, array $a) => $json($r, ['items' => $s->stock->listLots($a['id'])]))->add($perm('stock.read'));
             $g->get('/stock/products/{id}/on-hand', fn (Request $q, Response $r, array $a) => $json($r, $s->stock->onHand($a['id'])))->add($perm('stock.read'));
+            // --- Rapports (US30, C5) : un caissier ne voit que ses ventes ---
+            $g->get('/reports/sales', function (Request $q, Response $r) use ($s, $json, $actor, $tenantId) {
+                $user = $actor($q);
+                $all = $s->authz->can($user, 'reports.read') || $s->authz->can($user, 'finance.read');
+                if (!$all && !$s->authz->can($user, 'sales.create')) {
+                    throw new ApiException('forbidden', 403);
+                }
+                $p = $q->getQueryParams();
+                $today = (new \DateTimeImmutable('now', new \DateTimeZone('Africa/Douala')))->format('Y-m-d');
+                $report = $s->reports->sales((string) ($p['from'] ?? $today), (string) ($p['to'] ?? $p['from'] ?? $today), (string) ($p['group'] ?? 'day'), $all ? null : $user);
+                $format = (string) ($p['format'] ?? '');
+                if ($format === 'csv') {
+                    $r->getBody()->write($s->reports->salesCsv($report));
+                    return $r->withHeader('Content-Type', 'text/csv; charset=utf-8')->withHeader('Content-Disposition', "attachment; filename=\"ventes-{$report['from']}-{$report['to']}.csv\"");
+                }
+                if ($format === 'html') {
+                    $name = (string) ($s->db->one('SELECT name FROM tenants WHERE id = ?', [$tenantId($q)])['name'] ?? '');
+                    $r->getBody()->write($s->reports->salesHtml($report, $name));
+                    return $r->withHeader('Content-Type', 'text/html; charset=utf-8');
+                }
+                return $json($r, $report);
+            });
+            $g->get('/reports/stock', fn (Request $q, Response $r) => $json($r, $s->reports->stock()))->add($perm('reports.read'));
             // --- Achats (US15, US16, H9) ---
             $g->get('/purchases/suppliers', fn (Request $q, Response $r) => $json($r, ['items' => $s->purchases->suppliers()]))->add($perm('purchases.write'));
             $g->post('/purchases/suppliers', fn (Request $q, Response $r) => $json($r, ['id' => $s->purchases->saveSupplier(null, $body($q), $actor($q))], 201))->add($perm('purchases.write'));

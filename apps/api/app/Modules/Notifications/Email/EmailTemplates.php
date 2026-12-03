@@ -73,6 +73,12 @@ final class EmailTemplates
             'en' => ['subject' => 'Your Sanara code: {{code}}',
                 'body' => "Hello,\n\nYour Sanara verification code is: {{code}}\n\nIt is valid for {{duree}}. Never share it: the Sanara team will never ask for it."],
         ],
+        'weekly_report' => [
+            'fr' => ['subject' => 'Votre semaine à la pharmacie : {{ca}}',
+                'body' => "Bonjour,\n\nDu {{du}} au {{au}} :\n- chiffre d'affaires : {{ca}}\n- tickets : {{tickets}}\n- marge : {{marge}}\n- produits en rupture : {{ruptures}}\n- valeur des produits dormants : {{dormants}}\n\nLe détail est dans Rapports."],
+            'en' => ['subject' => 'Your week at the pharmacy: {{ca}}',
+                'body' => "Hello,\n\nFrom {{du}} to {{au}}:\n- revenue: {{ca}}\n- tickets: {{tickets}}\n- margin: {{marge}}\n- out-of-stock products: {{ruptures}}\n- value of dormant products: {{dormants}}\n\nDetails are in Reports."],
+        ],
         'supplier_due' => [
             'fr' => ['subject' => 'Échéance fournisseur : {{facture}} le {{echeance}}',
                 'body' => "Bonjour,\n\nLa facture {{facture}} de {{fournisseur}} ({{montant}}) arrive à échéance le {{echeance}}.\n\nRetrouvez l'échéancier dans Achats, onglet Dettes."],

@@ -426,12 +426,12 @@ MVP 1 : US1→US8, US10→US12, US27, US28 · MVP 2 : US18, US19, US21→US24, U
 
 ## Phase 30 : V2 - US30 Tableaux de bord et rapports (P2)
 
-- [ ] T240 [P] [US30] Vues SQL/agrégats : ventes par période, vendeur, famille ; marge ; rotation ; dormants
-- [ ] T241 **[TDD]** [US30] Tests : totaux concordants avec les clôtures de caisse, restriction des caissiers à leurs ventes
-- [ ] T242 [US30] Tableau de bord du jour et rapports filtrables (`apps/web/src/app/(pharmacy)/rapports/`)
-- [ ] T243 [US30] Exports PDF/Excel
-- [ ] T244 [US30] Rapports planifiés par email (BullMQ)
-- [ ] T245 [US30] Valorisation du stock et prévision simple de la demande
+- [x] T240 [P] [US30] Vues SQL/agrégats : ventes par période, vendeur, famille ; marge ; rotation ; dormants (agrégats : ventes par jour, vendeur, famille, produit ; marge au coût des lots sortis ; rotation (couverture en jours) ; dormants (90 jours))
+- [x] T241 **[TDD]** [US30] Tests : totaux concordants avec les clôtures de caisse, restriction des caissiers à leurs ventes (tests ReportHttpTest : totaux concordants avec les ventes des caisses, caissier limité à ses ventes)
+- [x] T242 [US30] Tableau de bord du jour et rapports filtrables (`apps/web/src/app/(pharmacy)/rapports/`) (écran Rapports : périodes rapides ou dates, regroupements, chiffre d’affaires, tickets, marge et taux ; tableau de bord du jour déjà en place)
+- [x] T243 [US30] Exports PDF/Excel (export CSV pour Excel (séparateur point-virgule, BOM) et version imprimable pour le PDF)
+- [x] T244 [US30] Rapports planifiés par email (BullMQ) (rapport de la semaine envoyé au titulaire chaque lundi, une seule fois (job quotidien, sans BullMQ))
+- [x] T245 [US30] Valorisation du stock et prévision simple de la demande (valorisation du stock au coût des lots, valeur des dormants, prévision des 30 prochains jours (rythme récent ou même période l’an dernier))
 
 ## Phase 31 : V2 - US31 Dépenses, finances, export comptable (P2)
 
