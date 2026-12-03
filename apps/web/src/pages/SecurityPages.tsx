@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { useT } from '@sanara/i18n';
 import { Button, Field } from '@sanara/ui';
-import { api, ApiError } from '../api/client';
+import { accessHeader, api, ApiError } from '../api/client';
 import { useSession } from '../app/session';
 
 export function ForgotPage() {
@@ -106,6 +106,95 @@ export function ResetPage() {
         {t('reset.submit')}
       </Button>
     </div>
+  );
+}
+
+/** US35 (T261) : préférences de notification par événement et par canal. */
+function NotificationPrefsPanel() {
+  const { t } = useT();
+  const [prefs, setPrefs] = useState<Record<string, Record<string, boolean>> | null>(null);
+  const load = () =>
+    api<{ prefs: Record<string, Record<string, boolean>> }>('GET', '/app/notifications/prefs')
+      .then((r) => setPrefs(r.prefs))
+      .catch(() => setPrefs(null));
+  useEffect(() => {
+    void load();
+  }, []);
+  if (!prefs || Object.keys(prefs).length === 0) return null;
+  return (
+    <section className="panel" aria-labelledby="prefs-title">
+      <h2 id="prefs-title">{t('notif.prefsTitle')}</h2>
+      <p className="muted">{t('notif.prefsHint')}</p>
+      <table className="prefs">
+        <thead>
+          <tr>
+            <th />
+            {['inapp', 'email', 'sms'].map((c) => (
+              <th key={c}>{t(`notif.channel.${c}`)}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(prefs).map(([event, ch]) => (
+            <tr key={event}>
+              <th scope="row">{t(`notif.event.${event}`)}</th>
+              {['inapp', 'email', 'sms'].map((c) => (
+                <td key={c}>
+                  <input
+                    type="checkbox"
+                    aria-label={`${t(`notif.event.${event}`)} · ${t(`notif.channel.${c}`)}`}
+                    checked={ch[c] ?? false}
+                    onChange={(e) => {
+                      const enabled = e.target.checked;
+                      // Affichage immédiat, puis enregistrement ; en cas d'échec, l'état du serveur revient.
+                      setPrefs({ ...prefs, [event]: { ...ch, [c]: enabled } });
+                      api('PUT', '/app/notifications/prefs', { event, channel: c, enabled }).catch(
+                        () => void load(),
+                      );
+                    }}
+                  />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+/** US35 (T264) : archive complète des données de la pharmacie (titulaire). */
+function ExportPanel() {
+  const { t } = useT();
+  const { can } = useSession();
+  const [busy, setBusy] = useState(false);
+  if (!can('settings.write')) return null;
+  return (
+    <section className="panel" aria-labelledby="export-title">
+      <h2 id="export-title">{t('data.exportTitle')}</h2>
+      <p className="muted">{t('data.exportHint')}</p>
+      <Button
+        variant="secondary"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            const base = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api';
+            const res = await fetch(`${base}/app/export`, { headers: accessHeader() });
+            const url = URL.createObjectURL(await res.blob());
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `sanara-export-${new Date().toISOString().slice(0, 10)}.zip`;
+            a.click();
+            URL.revokeObjectURL(url);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {t('data.export')}
+      </Button>
+    </section>
   );
 }
 
@@ -402,6 +491,8 @@ export function SecurityPage() {
           </section>
           {!enabled && <SmsMfaPanel />}
           <TrustedDevicesPanel />
+          {session?.role !== 'super_admin' && <NotificationPrefsPanel />}
+          {session?.role !== 'super_admin' && <ExportPanel />}
           <section className="panel">
             <h2>{t('security.sessions')}</h2>
             <ul className="sessions">

@@ -23,6 +23,72 @@ interface Conflict {
   created_at: string;
 }
 
+/** US35 (T265) : sauvegardes chiffrées du poste, restauration au redémarrage. */
+function BackupsPanel() {
+  const { t } = useT();
+  const errText = useErrorText();
+  const { can } = useSession();
+  const [items, setItems] = useState<{ name: string; size: number; createdAt: string }[]>([]);
+  const [msg, setMsg] = useState<string | null>(null);
+  const load = () =>
+    api<{ items: typeof items }>('GET', '/_desktop/backups')
+      .then((r) => setItems(r.items))
+      .catch(() => setItems([]));
+  useEffect(() => {
+    void load();
+  }, []);
+  return (
+    <section className="panel" aria-labelledby="backup-title">
+      <h2 id="backup-title">{t('backup.title')}</h2>
+      <p className="muted">{t('backup.hint')}</p>
+      <Button
+        variant="secondary"
+        onClick={async () => {
+          try {
+            await api('POST', '/_desktop/backups', {});
+            setMsg(t('backup.done'));
+            await load();
+          } catch (e) {
+            setMsg(errText(e));
+          }
+        }}
+      >
+        {t('backup.now')}
+      </Button>
+      {msg && (
+        <p role="status" className="notice">
+          {msg}
+        </p>
+      )}
+      <ul className="plain-list">
+        {items.map((b) => (
+          <li key={b.name} className="row">
+            <span>
+              {new Date(b.createdAt).toLocaleString()} · {Math.round(b.size / 1024)} Ko
+            </span>
+            {can('settings.write') && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={async () => {
+                  if (!window.confirm(t('backup.confirm'))) return;
+                  try {
+                    await api('POST', '/_desktop/restore', { name: b.name });
+                  } catch (e) {
+                    setMsg(errText(e));
+                  }
+                }}
+              >
+                {t('backup.restore')}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** T138, maquette D2 : ce qui reste à envoyer depuis le poste et les écarts à vérifier. */
 export function SyncPage() {
   const { t, locale } = useT();
@@ -70,6 +136,7 @@ export function SyncPage() {
   return (
     <div className="sync stack">
       <h1>{t('sync.title')}</h1>
+      {desktop && <BackupsPanel />}
 
       {desktop && status && (
         <section className="sync__post">

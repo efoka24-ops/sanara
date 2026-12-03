@@ -103,6 +103,8 @@ final class PatientService
         if ($id === null) {
             $id = Ulid::generate();
             $this->tdb->insert('patients', ['id' => $id, 'created_at' => $this->clock->stamp(), 'anonymized_at' => null] + $row);
+            // US35 (T266) : journal des consentements.
+            $this->tdb->insert('consent_log', ['id' => Ulid::generate(), 'subject_type' => 'patient', 'subject_id' => $id, 'purpose' => 'data_storage', 'granted' => 1, 'actor_id' => $userId, 'created_at' => $this->clock->stamp()]);
         } else {
             $this->patient($id);
             $this->tdb->update('patients', $row, ['id' => $id]);
@@ -118,9 +120,12 @@ final class PatientService
     public function anonymize(string $id, string $userId): void
     {
         $p = $this->patient($id);
-        $limit = $this->clock->stamp($this->clock->now()->modify('-' . self::REGISTER_RETENTION_YEARS . ' years'));
+        // Durée de conservation du pays (console super admin), 10 ans à défaut.
+        $cfg = $this->db->one("SELECT cc.config_value FROM tenants t JOIN country_configs cc ON cc.country_code = t.country_code WHERE t.id = ? AND cc.config_key = 'retention_years'", [$this->ctx->require()]);
+        $years = $cfg !== null ? max(1, (int) json_decode((string) $cfg['config_value'], true)) : self::REGISTER_RETENTION_YEARS;
+        $limit = $this->clock->stamp($this->clock->now()->modify("-$years years"));
         if ($this->db->one('SELECT id FROM controlled_register WHERE tenant_id = ? AND patient_id = ? AND created_at > ?', [$this->ctx->require(), $id, $limit]) !== null) {
-            throw new ApiException('retention_required', 409, ['years' => self::REGISTER_RETENTION_YEARS]);
+            throw new ApiException('retention_required', 409, ['years' => $years]);
         }
         $alias = 'Patient anonymisé ' . substr($id, -6);
         $now = $this->clock->stamp();

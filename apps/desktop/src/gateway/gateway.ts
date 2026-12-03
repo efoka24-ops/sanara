@@ -92,6 +92,13 @@ interface Body {
 }
 
 /** Réponse du serveur aux routes de connexion. */
+/** Sauvegardes du poste : le service, le dossier des données, et le redémarrage qui applique une restauration. */
+export interface BackupControl {
+  service: import('../backup/backup').Backups;
+  dataDir: string;
+  restart: () => void;
+}
+
 interface Auth {
   access?: string;
   refresh?: string;
@@ -175,6 +182,12 @@ export class Gateway {
     this.updates = control;
   }
 
+  private backups: BackupControl | null = null;
+  /** US35 (T265) : sauvegardes chiffrées du poste, branchées par le processus principal. */
+  setBackups(control: BackupControl): void {
+    this.backups = control;
+  }
+
   /** Une caisse est ouverte sur ce poste, quel que soit le compte. */
   tillOpen(): boolean {
     return (
@@ -253,6 +266,23 @@ export class Gateway {
       this.current = session;
 
       if (route === '/_desktop/station') return await this.register(session, body());
+      if (route === '/_desktop/backups') {
+        if (!this.backups) return fail('no_backup', 409);
+        if (method === 'POST') return json(await this.backups.service.create(), 201);
+        return json({ items: this.backups.service.list() });
+      }
+      if (route === '/_desktop/restore') {
+        if (!this.backups) return fail('no_backup', 409);
+        if (!session.profile.permissions.includes('settings.write')) return fail('forbidden', 403);
+        if (this.tillOpen()) return fail('till_open', 409);
+        try {
+          this.backups.service.prepareRestore(String(body().name ?? ''), this.backups.dataDir);
+        } catch {
+          return fail('backup_invalid', 422);
+        }
+        this.backups.restart();
+        return json({ restarting: true });
+      }
       if (route === '/_desktop/update/install') {
         if (!this.updates) return fail('no_update', 409);
         if (this.tillOpen()) return fail('till_open', 409);

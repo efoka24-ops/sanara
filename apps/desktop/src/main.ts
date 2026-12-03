@@ -4,7 +4,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { BrowserWindow, app, dialog, protocol, shell } from 'electron';
+import { BrowserWindow, app, dialog, protocol, safeStorage, shell } from 'electron';
+import { randomBytes } from 'node:crypto';
+import { applyPendingRestore, Backups } from './backup/backup';
 import { ulid } from '@sanara/shared';
 import { Gateway } from './gateway/gateway';
 import { autoUpdater } from 'electron-updater';
@@ -41,8 +43,25 @@ function serverUrl(): string {
   return DEFAULT_SERVER;
 }
 
+/** Clé des sauvegardes : aléatoire, conservée chiffrée par Windows (DPAPI) quand c'est possible. */
+function backupKey(): Buffer {
+  const file = path.join(app.getPath('userData'), 'sauvegarde.cle');
+  const secure = safeStorage.isEncryptionAvailable();
+  if (fs.existsSync(file)) {
+    const raw = fs.readFileSync(file);
+    return Buffer.from(secure ? safeStorage.decryptString(raw) : raw.toString('utf8'), 'base64');
+  }
+  const key = randomBytes(32);
+  const text = key.toString('base64');
+  fs.writeFileSync(file, secure ? safeStorage.encryptString(text) : text);
+  return key;
+}
+
 function openGateway(): Gateway {
-  const db = openLocalDatabase(path.join(app.getPath('userData'), 'sanara.db'), {
+  const dbFile = path.join(app.getPath('userData'), 'sanara.db');
+  // US35 (T265) : une restauration préparée remplace la base avant son ouverture.
+  if (applyPendingRestore(app.getPath('userData'), dbFile)) console.info('sauvegarde restaurée');
+  const db = openLocalDatabase(dbFile, {
     migrations: path.join(__dirname, 'migrations'),
     nativeBinding: path.join(__dirname, 'native', 'better_sqlite3.node'),
   });
@@ -53,7 +72,25 @@ function openGateway(): Gateway {
     state.set('device_id', deviceId);
   }
   app.on('will-quit', () => db.close());
-  return new Gateway({ db, deviceId, serverUrl: serverUrl(), version: __APP_VERSION__ });
+  const gateway = new Gateway({ db, deviceId, serverUrl: serverUrl(), version: __APP_VERSION__ });
+  const backups = new Backups(db, path.join(app.getPath('userData'), 'sauvegardes'), backupKey());
+  gateway.setBackups({
+    service: backups,
+    dataDir: app.getPath('userData'),
+    restart: () => {
+      app.relaunch();
+      app.exit(0);
+    },
+  });
+  // Une sauvegarde au démarrage (après une minute) puis chaque jour.
+  const daily = () => void backups.create().catch((e) => console.error('sauvegarde', e));
+  const first = setTimeout(daily, 60_000);
+  const every = setInterval(daily, 24 * 3_600_000);
+  app.on('will-quit', () => {
+    clearTimeout(first);
+    clearInterval(every);
+  });
+  return gateway;
 }
 
 function createWindow(): BrowserWindow {

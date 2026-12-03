@@ -33,6 +33,7 @@ final class PurchaseService
         private readonly Clock $clock,
         private readonly StockService $stock,
         private readonly JobQueue $jobs,
+        private readonly ?\Sanara\Modules\Notifications\NotificationService $notifications = null,
     ) {
         $this->audit = new AuditLogger($db, $clock);
     }
@@ -373,8 +374,15 @@ final class PurchaseService
              WHERE i.tenant_id = ? AND i.paid_at IS NULL AND i.reminded_at IS NULL AND i.due_date <= ?',
             [$tid, $limit],
         );
-        $owners = array_column($this->db->all("SELECT email, locale FROM users WHERE tenant_id = ? AND role_code = 'owner' AND status = 'active'", [$tid]), 'locale', 'email');
+        $owners = [];
+        foreach ($this->db->all("SELECT id, email, locale FROM users WHERE tenant_id = ? AND role_code = 'owner' AND status = 'active'", [$tid]) as $o) {
+            // US35 : l'e-mail part seulement si le titulaire ne l'a pas désactivé.
+            if ($this->notifications === null || $this->notifications->wants((string) $o['id'], 'supplier_due', 'email')) {
+                $owners[(string) $o['email']] = (string) $o['locale'];
+            }
+        }
         foreach ($due as $d) {
+            $this->notifications?->notify($tid, 'supplier_due', "Échéance fournisseur : {$d['number']} le {$d['due_date']}", "{$d['supplier']} · " . number_format((int) $d['total'], 0, ',', " ") . ' FCFA', '/app/achats');
             foreach ($owners as $email => $locale) {
                 $this->jobs->push('mail', ['template' => 'supplier_due', 'to' => $email, 'locale' => $locale ?: 'fr', 'vars' => [
                     'fournisseur' => $d['supplier'], 'facture' => $d['number'], 'echeance' => $d['due_date'], 'montant' => number_format((int) $d['total'], 0, ',', "\u{202F}") . ' FCFA',

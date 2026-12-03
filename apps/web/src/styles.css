@@ -2167,3 +2167,55 @@ g:hover > .chart__bar {
 .receive-line legend {
   padding: 0 4px;
 }
+
+/* US35 : centre de notifications. */
+.bell {
+  position: relative;
+}
+.bell__button {
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+}
+.bell__count {
+  background: var(--sa-amber);
+  color: #14201a;
+  border-radius: 999px;
+  padding: 0 8px;
+  font-weight: 700;
+  font-size: 12px;
+}
+.bell__panel {
+  position: absolute;
+  left: 100%;
+  bottom: 0;
+  margin-left: 8px;
+  width: 320px;
+  max-height: 60vh;
+  overflow: auto;
+  background: var(--sa-surface);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.2);
+  padding: 14px;
+  z-index: 30;
+  display: grid;
+  gap: 10px;
+}
+.prefs {
+  border-collapse: collapse;
+}
+.prefs th,
+.prefs td {
+  padding: 6px 12px;
+  text-align: center;
+}
+.prefs th[scope='row'] {
+  text-align: left;
+  font-weight: 500;
+}

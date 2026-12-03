@@ -75,15 +75,29 @@ final class CustomerService
     {
         $id = Ulid::generate();
         $now = $this->clock->stamp();
-        $this->tdb->insert('customers', ['id' => $id] + $this->fields($in) + ['created_at' => $now, 'updated_at' => $now]);
+        $fields = $this->fields($in);
+        $this->tdb->insert('customers', ['id' => $id] + $fields + ['created_at' => $now, 'updated_at' => $now]);
+        if ($fields['reminder_consent'] === 1) {
+            $this->logConsent($id, true);
+        }
         return $id;
     }
 
     /** @param array<string, mixed> $in */
     public function update(string $id, array $in): void
     {
-        $this->row($id);
-        $this->tdb->update('customers', $this->fields($in) + ['updated_at' => $this->clock->stamp()], ['id' => $id]);
+        $before = $this->row($id);
+        $fields = $this->fields($in);
+        $this->tdb->update('customers', $fields + ['updated_at' => $this->clock->stamp()], ['id' => $id]);
+        if ((int) $before['reminder_consent'] !== $fields['reminder_consent']) {
+            $this->logConsent($id, $fields['reminder_consent'] === 1);
+        }
+    }
+
+    /** US35 (T266) : accord du client pour les relances, noté à chaque changement. */
+    private function logConsent(string $id, bool $granted): void
+    {
+        $this->tdb->insert('consent_log', ['id' => Ulid::generate(), 'subject_type' => 'customer', 'subject_id' => $id, 'purpose' => 'reminders', 'granted' => $granted ? 1 : 0, 'actor_id' => null, 'created_at' => $this->clock->stamp()]);
     }
 
     /**

@@ -594,6 +594,27 @@ final class Routes
                 }
                 return $json($r, ['items' => $s->patientRecords->register($from, $to)]);
             })->add($perm('narcotics.dispense'));
+            // --- Notifications, export des données, consentements (US35) ---
+            $g->get('/notifications', fn (Request $q, Response $r) => $json($r, $s->notifications->inbox($tenantId($q), $actor($q))));
+            $g->post('/notifications/read', function (Request $q, Response $r) use ($s, $body, $tenantId, $actor) {
+                $id = $body($q)['id'] ?? null;
+                $s->notifications->markRead($tenantId($q), $actor($q), $id === null ? null : (string) $id);
+                return $r->withStatus(204);
+            });
+            $g->get('/notifications/prefs', fn (Request $q, Response $r) => $json($r, ['prefs' => $s->notifications->prefs($actor($q))]));
+            $g->put('/notifications/prefs', function (Request $q, Response $r) use ($s, $body, $actor) {
+                $b = $body($q);
+                $s->notifications->setPref($actor($q), (string) ($b['event'] ?? ''), (string) ($b['channel'] ?? ''), !empty($b['enabled']));
+                return $r->withStatus(204);
+            });
+            $g->get('/export', function (Request $q, Response $r) use ($s, $actor) {
+                $path = $s->data->exportArchive($actor($q));
+                $r->getBody()->write((string) file_get_contents($path));
+                @unlink($path);
+                $day = date('Y-m-d');
+                return $r->withHeader('Content-Type', 'application/zip')->withHeader('Content-Disposition', "attachment; filename=\"sanara-export-$day.zip\"");
+            })->add($perm('settings.write'));
+            $g->get('/consents', fn (Request $q, Response $r) => $json($r, ['items' => $s->data->consents()]))->add($perm('patients.read'));
             // --- Finances et export comptable (US31) ---
             $range = static function (Request $q): array {
                 $p = $q->getQueryParams();

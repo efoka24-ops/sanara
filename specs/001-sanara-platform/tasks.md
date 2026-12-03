@@ -459,12 +459,12 @@ MVP 1 : US1→US8, US10→US12, US27, US28 · MVP 2 : US18, US19, US21→US24, U
 
 ## Phase 34 : V2 - US35 Notifications, sauvegarde, export, consentements (P2)
 
-- [ ] T261 [P] [US35] Préférences de notification par utilisateur et par canal
-- [ ] T262 **[TDD]** [US35] Tests : respect des préférences, export complet, restauration d'une sauvegarde locale
-- [ ] T263 [US35] Centre de notifications (in-app, email, SMS, push desktop)
-- [ ] T264 [US35] Export complet des données de la pharmacie (archive)
-- [ ] T265 [US35] Sauvegarde locale chiffrée du desktop et restauration
-- [ ] T266 [US35] Journal des consentements patients et politique de conservation
+- [x] T261 [P] [US35] Préférences de notification par utilisateur et par canal (préférences par utilisateur, événement (alertes de stock, échéances fournisseurs, rapport de la semaine, demandes patients) et canal (application, e-mail, SMS) ; sécurité et urgences patients toujours actives)
+- [x] T262 **[TDD]** [US35] Tests : respect des préférences, export complet, restauration d'une sauvegarde locale (tests NotificationsDataHttpTest (préférences respectées, export complet sans secret, consentements, conservation) et backup.spec (restauration d’une sauvegarde locale))
+- [x] T263 [US35] Centre de notifications (in-app, email, SMS, push desktop) (centre de notifications dans le menu, compteur, tout marquer comme lu, notification système Windows sur le poste ; e-mails selon les préférences)
+- [x] T264 [US35] Export complet des données de la pharmacie (archive) (archive ZIP de toutes les données de la pharmacie (un CSV par table, sans mot de passe, PIN ni secret), réservée au titulaire)
+- [x] T265 [US35] Sauvegarde locale chiffrée du desktop et restauration (sauvegarde chiffrée AES-256-GCM chaque jour (7 gardées), clé protégée par Windows, restauration vérifiée appliquée au redémarrage, refusée caisse ouverte et réservée au titulaire)
+- [x] T266 [US35] Journal des consentements patients et politique de conservation (journal des consentements (dossier patient, relances clients, envoi d’ordonnance en ligne) ; photos d’ordonnance des demandes terminées effacées après 90 jours (paramétrable par pays), registre conservé selon la durée du pays)
 
 ---
 

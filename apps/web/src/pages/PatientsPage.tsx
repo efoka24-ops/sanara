@@ -101,7 +101,23 @@ export function PatientsPage() {
   const toast = useToast();
   const errText = useErrorText();
   const { can } = useSession();
-  const [tab, setTab] = useState<'patients' | 'register'>('patients');
+  const [tab, setTab] = useState<'patients' | 'register' | 'consents'>('patients');
+  const [consents, setConsents] = useState<
+    | {
+        created_at: string;
+        subject_type: string;
+        purpose: string;
+        granted: boolean;
+        subject: string;
+      }[]
+    | null
+  >(null);
+  useEffect(() => {
+    if (tab !== 'consents') return;
+    api<{ items: NonNullable<typeof consents> }>('GET', '/app/consents')
+      .then((r) => setConsents(r.items))
+      .catch(() => setConsents([]));
+  }, [tab]);
   const [q, setQ] = useState('');
   const [items, setItems] = useState<Patient[]>([]);
   const [open, setOpen] = useState<Detail | null>(null);
@@ -243,6 +259,14 @@ export function PatientsPage() {
         >
           {t('pat.tab.patients')}
         </button>
+        <button
+          role="tab"
+          aria-selected={tab === 'consents'}
+          className={`chip${tab === 'consents' ? ' chip--on' : ''}`}
+          onClick={() => setTab('consents')}
+        >
+          {t('pat.tab.consents')}
+        </button>
         {can('narcotics.dispense') && (
           <button
             role="tab"
@@ -258,6 +282,27 @@ export function PatientsPage() {
         <div role="alert" className="form-error">
           {error}
         </div>
+      )}
+
+      {tab === 'consents' && (
+        <Table
+          rowKey={(c) => `${c.created_at}${c.subject}${c.purpose}`}
+          rows={consents ?? []}
+          columns={[
+            { key: 'd', header: t('fin.date'), render: (c) => c.created_at.slice(0, 16) },
+            { key: 's', header: t('pat.col.name'), render: (c) => c.subject },
+            { key: 'p', header: t('data.purpose'), render: (c) => t(`data.purposes.${c.purpose}`) },
+            {
+              key: 'g',
+              header: '',
+              render: (c) => (
+                <Badge tone={c.granted ? 'ok' : 'neutral'}>
+                  {t(c.granted ? 'data.granted' : 'data.withdrawn')}
+                </Badge>
+              ),
+            },
+          ]}
+        />
       )}
 
       {tab === 'patients' && (

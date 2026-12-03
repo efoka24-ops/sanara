@@ -6,6 +6,7 @@ import { IdleLock } from './IdleLock';
 import { BackButton } from './BackButton';
 import { Presence } from './Presence';
 import { SubscriptionBanner } from './SubscriptionBanner';
+import { NotificationBell } from './NotificationBell';
 
 // Une entrée n'est ajoutée qu'avec sa page (route dans Router.tsx) : jamais de lien vers un écran vide.
 const PHARMACY_MENU: Array<{ to: string; key: string; permission?: string }> = [
@@ -105,6 +106,7 @@ export function PharmacyLayout() {
           ))}
         </nav>
         {can('requests.process') && <Presence />}
+        <NotificationBell />
         <button className="sidebar__item sidebar__signout" onClick={signOut}>
           {t('adm.nav.signout')}
         </button>

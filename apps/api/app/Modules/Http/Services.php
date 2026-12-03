@@ -64,6 +64,8 @@ final class Services
     /** US17 : dossiers patients de l'officine (à ne pas confondre avec les demandes du site public). */
     public readonly \Sanara\Modules\Patients\PatientService $patientRecords;
     public readonly \Sanara\Modules\Finance\FinanceService $finance;
+    public readonly \Sanara\Modules\Notifications\NotificationService $notifications;
+    public readonly \Sanara\Modules\Tenants\DataService $data;
     public readonly \Sanara\Modules\Stock\InventoryService $inventory;
     public readonly \Sanara\Modules\Sales\SalesService $sales;
     public readonly \Sanara\Modules\Sales\CashService $cash;
@@ -148,9 +150,11 @@ final class Services
         $this->catalogTransfer = new \Sanara\Modules\Catalog\CatalogTransfer($this->catalog);
         $this->reference = new \Sanara\Modules\Catalog\ReferenceCatalog($db, $this->catalog);
         $this->stock = new StockService($db, $tdb, $clock, $this->tenant);
-        $this->purchases = new \Sanara\Modules\Purchases\PurchaseService($db, $tdb, $this->tenant, $clock, $this->stock, $this->jobs);
+        $this->notifications = new \Sanara\Modules\Notifications\NotificationService($db, $clock, $this->authz);
+        $this->data = new \Sanara\Modules\Tenants\DataService($db, $this->tenant, $clock, $this->storage);
+        $this->purchases = new \Sanara\Modules\Purchases\PurchaseService($db, $tdb, $this->tenant, $clock, $this->stock, $this->jobs, $this->notifications);
         $this->finance = new \Sanara\Modules\Finance\FinanceService($db, $tdb, $this->tenant, $clock);
-        $this->reports = new \Sanara\Modules\Reports\ReportService($db, $this->tenant, $clock, $this->stock, $this->jobs);
+        $this->reports = new \Sanara\Modules\Reports\ReportService($db, $this->tenant, $clock, $this->stock, $this->jobs, $this->notifications);
         $this->inventory = new \Sanara\Modules\Stock\InventoryService($db, $tdb, $clock);
         $seq = new \Sanara\Modules\Sales\Sequences($db, $tdb);
         $this->cash = new \Sanara\Modules\Sales\CashService($db, $tdb, $clock, $seq);
@@ -180,6 +184,11 @@ final class Services
             try {
                 $r = $this->stock->runDailyChecks();
                 $n += $r['expiry_alerts'] + $r['stock_alerts'] + $r['expired_blocked'];
+                if ($r['expiry_alerts'] + $r['stock_alerts'] > 0) {
+                    $this->notifications->notify((string) $t['id'], 'stock_alert', 'Nouvelles alertes de stock', ($r['stock_alerts'] + $r['expiry_alerts']) . ' produit(s) à surveiller : ruptures, stock bas ou péremption proche.', '/app/stock');
+                }
+                // US35 (T266) : photos d'ordonnance effacées après la durée de conservation.
+                $n += $this->data->purgeRequestDocuments();
                 // US16 : rappel des échéances fournisseurs proches.
                 $n += $this->purchases->remindDebts();
                 // US30 : rapport de la semaine envoyé au titulaire le lundi.

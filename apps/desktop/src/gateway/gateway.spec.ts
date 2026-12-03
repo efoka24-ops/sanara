@@ -577,3 +577,29 @@ describe('connexion par code PIN (A7)', () => {
     expect((await pinLogin('2468')).body.error.code).toBe('account_locked');
   });
 });
+
+describe('sauvegardes du poste (T265)', () => {
+  it('sauvegarde et liste ; la restauration est réservée au titulaire', async () => {
+    const { Backups } = await import('../backup/backup');
+    const { randomBytes } = await import('node:crypto');
+    let restarted = 0;
+    gateway.setBackups({
+      service: new Backups(db, path.join(dir, 'sauvegardes'), randomBytes(32)),
+      dataDir: dir,
+      restart: () => void restarted++,
+    });
+    const { access } = (await signIn()).body;
+    const made = await call('POST', '/_desktop/backups', {}, access);
+    expect(made.status).toBe(201);
+    const list = await call('GET', '/_desktop/backups', undefined, access);
+    expect((list.body as unknown as { items: { name: string }[] }).items).toHaveLength(1);
+    const name = (list.body as unknown as { items: { name: string }[] }).items[0]!.name;
+    expect((await call('POST', '/_desktop/backups', {})).status).toBe(401);
+
+    // Un caissier ne restaure pas : seul un compte qui gère les paramètres le peut.
+    expect((await call('POST', '/_desktop/restore', { name }, access)).body.error.code).toBe(
+      'forbidden',
+    );
+    expect(restarted).toBe(0);
+  });
+});

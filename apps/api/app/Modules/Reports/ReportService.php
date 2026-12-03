@@ -30,6 +30,7 @@ final class ReportService
         private readonly Clock $clock,
         private readonly StockService $stock,
         private readonly JobQueue $jobs,
+        private readonly ?\Sanara\Modules\Notifications\NotificationService $notifications = null,
     ) {
     }
 
@@ -200,7 +201,11 @@ final class ReportService
         $out = count(array_filter($this->stock->overview(), static fn ($p) => $p['state'] === 'out'));
         $money = static fn (int $v) => number_format($v, 0, ',', "\u{202F}") . ' FCFA';
         $n = 0;
-        foreach ($this->db->all("SELECT email, locale FROM users WHERE tenant_id = ? AND role_code = 'owner' AND status = 'active'", [$tid]) as $u) {
+        $this->notifications?->notify($tid, 'weekly_report', "Votre semaine du $from au $to", 'Chiffre d’affaires : ' . $money($r['totals']['revenue']), '/app/rapports');
+        foreach ($this->db->all("SELECT id, email, locale FROM users WHERE tenant_id = ? AND role_code = 'owner' AND status = 'active'", [$tid]) as $u) {
+            if ($this->notifications !== null && !$this->notifications->wants((string) $u['id'], 'weekly_report', 'email')) {
+                continue;
+            }
             $this->jobs->push('mail', ['template' => 'weekly_report', 'to' => $u['email'], 'locale' => $u['locale'] ?: 'fr', 'vars' => [
                 'du' => $from, 'au' => $to, 'ca' => $money($r['totals']['revenue']), 'tickets' => (string) $r['totals']['tickets'],
                 'marge' => $money($r['totals']['margin']), 'ruptures' => (string) $out, 'dormants' => $money($stock['dormant_value']),
