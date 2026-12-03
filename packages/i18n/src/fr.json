@@ -890,7 +890,7 @@
   "req.retake": "Illisible : demander une photo",
   "req.retakeSent": "Le patient est invité à envoyer une nouvelle photo.",
   "req.release": "Relâcher",
-  "req.short": "Stock insuffisant pour {product} : {n} disponible(s).",
+  "req.short": "seulement {n} disponibles",
   "req.quoteSentTitle": "Devis",
   "req.read": "lu : {text}",
   "req.waiting": "En attente de la réponse du patient (jusqu’au {date}).",
@@ -1152,5 +1152,18 @@
   "common.no": "Non",
   "pay.method.insurer": "Tiers payant",
   "pay.insurerRef": "Organisme et n° de prise en charge",
-  "pay.insurerExample": "Ex. Mutuelle exemple · PEC-778"
+  "pay.insurerExample": "Ex. Mutuelle exemple · PEC-778",
+  "req.filters": "Filtrer les demandes",
+  "req.filter.all": "Toutes",
+  "req.filter.urgent": "Urgentes",
+  "req.filter.check": "À vérifier",
+  "req.filter.quoted": "Devis envoyés",
+  "req.filter.ready": "Prêtes à retirer",
+  "req.escalation": "Alerte d’escalade : la demande urgente {number} n’est pas encore prise en charge. Tant qu’elle reste ouverte, le titulaire puis l’adjoint sont prévenus par SMS.",
+  "req.takeNow": "Ouvrir",
+  "req.zoom": "Zoom de l’ordonnance",
+  "req.zoomIn": "Zoom +",
+  "req.zoomOut": "Zoom −",
+  "req.lotHint": "Lot {lot} · périme {expiry} · stock {stock}",
+  "req.noStock": "Aucun lot disponible en stock"
 }

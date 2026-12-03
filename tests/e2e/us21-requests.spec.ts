@@ -72,14 +72,28 @@ test('US21-US23 : ordonnance envoyée, devis du pharmacien, validation, retrait 
   const staff = await (await browser.newContext({ locale: 'fr-FR' })).newPage();
   await loginAs(staff, 'pharmacist@demo.test');
   await staff.getByRole('navigation').getByRole('link', { name: 'Demandes patients' }).click();
+  // H2 : filtres avec compteurs.
+  const filters = staff.getByRole('group', { name: 'Filtrer les demandes' });
+  await filters.getByRole('button', { name: /^Devis envoyés · / }).click();
+  await expect(staff.getByRole('link', { name: number })).toHaveCount(0);
+  await filters.getByRole('button', { name: /^À vérifier · / }).click();
   await staff.getByRole('link', { name: number }).click();
   await expect(staff.locator('img.rx-doc')).toBeVisible();
+  // H3 : scan zoomable.
+  await staff.getByRole('button', { name: 'Zoom +' }).click();
+  await expect(staff.getByText('150 %')).toBeVisible();
   await staff.getByRole('button', { name: 'Prendre en charge' }).click();
   await staff.getByLabel('Ajouter un produit du catalogue').fill(name);
   await staff
     .getByRole('button', { name: new RegExp(name) })
     .first()
     .click();
+  // H3b : lot qui périme en premier, et stock insuffisant signalé.
+  await expect(staff.getByText(new RegExp(`Lot RQ-${stamp} · périme .* · stock 5`))).toBeVisible({
+    timeout: 15_000,
+  });
+  await staff.getByLabel('Qté').fill('7');
+  await expect(staff.getByText(/seulement 5 disponibles/)).toBeVisible();
   await staff.getByLabel('Qté').fill('2');
   await staff.getByLabel('Lu sur l’ordonnance').fill('Amoxicilline 250');
   await staff.getByLabel('Produit absent du catalogue').fill('Sirop introuvable');

@@ -458,4 +458,13 @@ final class PatientRequestHttpTest extends TestCase
         $this->call('PUT', '/app/settings', ['settings' => ['accept_requests' => true]], 'owner');
         $this->assertSame(201, $this->send()[0]);
     }
+
+    /** H3b : le pharmacien voit les lots d'un produit pour composer le devis. */
+    public function testThePharmacistSeesLotsWhileQuoting(): void
+    {
+        $id = $this->product('Amoxicilline 500', 2800, 5);
+        [$st, $b] = $this->call('GET', "/app/stock/products/$id/lots", null, 'pharmacist');
+        $this->assertSame(200, $st, json_encode($b));
+        $this->assertSame([['L1', 'available', 5]], array_map(static fn ($l) => [$l['lot_number'], $l['status'], $l['available_qty']], $b['items']));
+    }
 }

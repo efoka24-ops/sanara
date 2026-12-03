@@ -74,6 +74,55 @@ const TONE: Record<string, 'ok' | 'wait' | 'danger' | 'neutral'> = {
   expired: 'danger',
 };
 
+interface Lot {
+  lot_number: string;
+  expiry: string;
+  status: string;
+  available_qty: number;
+}
+
+/** H3b : lot proposé (celui qui périme en premier) et stock disponible pour une ligne du devis. */
+function LotHint({ productId, quantity }: { productId: string; quantity: number }) {
+  const { t, locale } = useT();
+  const [lots, setLots] = useState<Lot[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    api<{ items: Lot[] }>('GET', `/app/stock/products/${productId}/lots`)
+      .then((r) => live && setLots(r.items))
+      .catch(() => live && setLots(null));
+    return () => {
+      live = false;
+    };
+  }, [productId]);
+  if (lots === null) return null;
+  const usable = lots
+    .filter((l) => l.status === 'available' && l.available_qty > 0)
+    .sort((a, b) => a.expiry.localeCompare(b.expiry));
+  const stock = usable.reduce((s, l) => s + l.available_qty, 0);
+  const first = usable[0];
+  const expiry = (d: string) =>
+    new Intl.DateTimeFormat(locale, { month: '2-digit', year: 'numeric' }).format(
+      new Date(`${d}T00:00:00`),
+    );
+  return (
+    <p className={stock < quantity ? 'form-error' : 'muted'}>
+      {first
+        ? t('req.lotHint', { lot: first.lot_number, expiry: expiry(first.expiry), stock })
+        : t('req.noStock')}
+      {first && stock < quantity && ` · ${t('req.short', { n: stock })}`}
+    </p>
+  );
+}
+
+/** H2 : filtres de la file des demandes en cours. */
+const FILTERS: Record<string, (r: Item) => boolean> = {
+  all: () => true,
+  urgent: (r) => r.urgent,
+  check: (r) => ['received', 'processing', 'photo_needed'].includes(r.status),
+  quoted: (r) => r.status === 'quoted',
+  ready: (r) => ['accepted', 'ready'].includes(r.status),
+};
+
 export function StatusBadge({ status }: { status: RequestStatus }) {
   const { t } = useT();
   return <Badge tone={TONE[status] ?? 'neutral'}>{t(`req.status.${status}`)}</Badge>;
@@ -86,6 +135,12 @@ function RequestsList() {
   const [closed, setClosed] = useState(false);
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState('all');
+  const shown = (items ?? []).filter(closed ? () => true : FILTERS[filter]!);
+  // Urgence que personne n'a encore prise en charge : l'escalade continue.
+  const waiting = (items ?? []).filter(
+    (r) => r.urgent && r.locked_by === null && r.status === 'received',
+  );
 
   useEffect(() => {
     let live = true;
@@ -126,6 +181,30 @@ function RequestsList() {
           ))}
         </div>
       </div>
+      {!closed && (
+        <div className="tabs" role="group" aria-label={t('req.filters')}>
+          {Object.keys(FILTERS).map((k) => (
+            <button
+              key={k}
+              type="button"
+              className={`chip${filter === k ? ' chip--on' : ''}`}
+              aria-pressed={filter === k}
+              onClick={() => setFilter(k)}
+            >
+              {t(`req.filter.${k}`)} · {(items ?? []).filter(FILTERS[k]!).length}
+            </button>
+          ))}
+        </div>
+      )}
+      {!closed &&
+        waiting.map((r) => (
+          <div key={r.id} role="alert" className="notice notice--danger">
+            {t('req.escalation', { number: r.number })}{' '}
+            <Link className="link-strong" to={`/app/demandes/${r.id}`}>
+              {t('req.takeNow')}
+            </Link>
+          </div>
+        ))}
       {error && (
         <div role="alert" className="form-error">
           {error}
@@ -133,7 +212,7 @@ function RequestsList() {
       )}
       <Table
         rowKey={(r: Item) => r.id}
-        rows={items ?? []}
+        rows={shown}
         columns={[
           {
             key: 'n',
@@ -189,14 +268,41 @@ function DocumentView({ path, mime, name }: { path: string; mime: string; name: 
       if (made) URL.revokeObjectURL(made);
     };
   }, [path]);
+  const [zoom, setZoom] = useState(1);
   if (failed) return <p className="form-error">{t('errors.server_error')}</p>;
   if (!url) return <p className="muted">{t('common.loading')}</p>;
-  return mime === 'application/pdf' ? (
-    <iframe className="rx-doc" title={name} src={url} />
-  ) : (
-    <a href={url} target="_blank" rel="noreferrer">
-      <img className="rx-doc" src={url} alt={name} />
-    </a>
+  if (mime === 'application/pdf') return <iframe className="rx-doc" title={name} src={url} />;
+  // H3 : scan zoomable, déplacé par défilement dans le cadre.
+  return (
+    <div className="rx-zoom">
+      <div className="rx-zoom__bar" role="group" aria-label={t('req.zoom')}>
+        <button
+          type="button"
+          className="chip"
+          disabled={zoom <= 1}
+          onClick={() => setZoom(zoom - 0.5)}
+        >
+          {t('req.zoomOut')}
+        </button>
+        <span className="muted">{Math.round(zoom * 100)} %</span>
+        <button
+          type="button"
+          className="chip"
+          disabled={zoom >= 3}
+          onClick={() => setZoom(zoom + 0.5)}
+        >
+          {t('req.zoomIn')}
+        </button>
+      </div>
+      <div className="rx-zoom__frame">
+        <img
+          className="rx-doc"
+          src={url}
+          alt={name}
+          style={{ width: `${zoom * 100}%`, maxWidth: 'none' }}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -572,6 +678,9 @@ function RequestDetail() {
                           </label>
                         )}
                       </div>
+                      {l.product && l.available && (
+                        <LotHint productId={l.product.id} quantity={l.quantity} />
+                      )}
                       <p className="muted">
                         {l.product && l.available
                           ? `${money(l.product.sale_price)} × ${l.quantity} = ${money(l.product.sale_price * l.quantity)}`

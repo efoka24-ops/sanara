@@ -890,7 +890,7 @@
   "req.retake": "Unreadable: ask for a photo",
   "req.retakeSent": "The patient was asked for a new photo.",
   "req.release": "Release",
-  "req.short": "Not enough {product}: {n} available.",
+  "req.short": "only {n} available",
   "req.quoteSentTitle": "Quote",
   "req.read": "read: {text}",
   "req.waiting": "Waiting for the patient (until {date}).",
@@ -1152,5 +1152,18 @@
   "common.no": "No",
   "pay.method.insurer": "Third-party payer",
   "pay.insurerRef": "Insurer and coverage number",
-  "pay.insurerExample": "e.g. Example insurer · PEC-778"
+  "pay.insurerExample": "e.g. Example insurer · PEC-778",
+  "req.filters": "Filter requests",
+  "req.filter.all": "All",
+  "req.filter.urgent": "Urgent",
+  "req.filter.check": "To check",
+  "req.filter.quoted": "Quotes sent",
+  "req.filter.ready": "Ready for pickup",
+  "req.escalation": "Escalation alert: urgent request {number} is not taken yet. While it stays open, the owner then the deputy are alerted by text.",
+  "req.takeNow": "Open",
+  "req.zoom": "Prescription zoom",
+  "req.zoomIn": "Zoom in",
+  "req.zoomOut": "Zoom out",
+  "req.lotHint": "Lot {lot} · expires {expiry} · stock {stock}",
+  "req.noStock": "No lot available in stock"
 }

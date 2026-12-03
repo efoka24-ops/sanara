@@ -2130,3 +2130,29 @@ g:hover > .chart__bar {
   border: 1px solid var(--sa-line, #dfe7e2);
   font: inherit;
 }
+
+.notice--danger {
+  background: #fdecea;
+  color: #8a1c12;
+}
+
+/* H3 : ordonnance zoomable. */
+.rx-zoom {
+  display: grid;
+  gap: 8px;
+}
+.rx-zoom__bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.rx-zoom__frame {
+  max-height: 70vh;
+  overflow: auto;
+  border-radius: 10px;
+  border: 1px solid var(--sa-line, #dfe7e2);
+  background: #fff;
+}
+.rx-zoom__frame .rx-doc {
+  display: block;
+}
