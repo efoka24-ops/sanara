@@ -42,6 +42,90 @@ interface Dashboard {
     watch: { name: string; reason: 'out' | 'low' | 'expiring'; qty: number; expiry?: string }[];
   };
   credit?: { outstanding: number; accounts: number };
+  start?: {
+    products: number;
+    to_price: number;
+    team: number;
+    photo: boolean;
+    device: boolean;
+    first_sale: boolean;
+    visible: boolean;
+  };
+}
+
+const START_HIDDEN = 'sanara.start-hidden';
+
+/** T286 (A12) : actions de démarrage du titulaire, cochées au fil de ce qui est fait. */
+function StartChecklist({ start, name }: { start: NonNullable<Dashboard['start']>; name: string }) {
+  const { t } = useT();
+  const [hidden, setHidden] = useState(() => localStorage.getItem(START_HIDDEN) === '1');
+  const items: { key: string; done: boolean; label: string; to: string }[] = [
+    {
+      key: 'catalog',
+      done: start.products > 0,
+      label:
+        start.products > 0 ? t('start.catalog', { n: start.products }) : t('start.catalogEmpty'),
+      to: '/app/produits',
+    },
+    ...(start.to_price > 0
+      ? [
+          {
+            key: 'price',
+            done: false,
+            label: t('start.toPrice', { n: start.to_price }),
+            to: '/app/produits',
+          },
+        ]
+      : []),
+    {
+      key: 'team',
+      done: start.team > 0,
+      label: start.team > 0 ? t('start.teamDone', { n: start.team }) : t('start.team'),
+      to: '/app/equipe',
+    },
+    { key: 'device', done: start.device, label: t('start.device'), to: '/telecharger' },
+    { key: 'photo', done: start.photo, label: t('start.photo'), to: '/app/vitrine' },
+    { key: 'visible', done: start.visible, label: t('start.visible'), to: '/app/vitrine' },
+    { key: 'sale', done: start.first_sale, label: t('start.sale'), to: '/app/caisse' },
+  ];
+  if (hidden || items.every((i) => i.done)) return null;
+  return (
+    <section className="panel" aria-labelledby="start-title">
+      <div className="row">
+        <div>
+          <h2 id="start-title">{t('start.title', { name })}</h2>
+          <p className="muted">{t('start.lead')}</p>
+        </div>
+        <button
+          type="button"
+          className="linklike"
+          onClick={() => {
+            localStorage.setItem(START_HIDDEN, '1');
+            setHidden(true);
+          }}
+        >
+          {t('start.hide')}
+        </button>
+      </div>
+      <ul className="start-list">
+        {items.map((i) => (
+          <li key={i.key} className={i.done ? 'is-done' : ''}>
+            <span>
+              <span className="tick" aria-hidden="true">
+                {i.done ? '✓' : '!'}
+              </span>
+              {i.label}
+            </span>
+            {i.done ? (
+              <span className="muted">{t('start.done')}</span>
+            ) : (
+              <Link to={i.to}>{t('start.go')}</Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 const day = (date: string, locale: string) =>
@@ -194,6 +278,8 @@ export function DashboardPage() {
           </Link>
         </div>
       )}
+
+      {d?.start && <StartChecklist start={d.start} name={name} />}
 
       {!d ? (
         <p className={failed ? 'notice' : 'muted'}>

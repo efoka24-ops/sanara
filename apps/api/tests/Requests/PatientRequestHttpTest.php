@@ -445,4 +445,17 @@ final class PatientRequestHttpTest extends TestCase
         $this->assertStringNotContainsString('690', (string) $jobs[0]['payload']);
         $this->assertNotSame('', Ulid::generate());
     }
+
+    /** T286 (A11) : la pharmacie peut ne pas recevoir d'ordonnances ; sa fiche le dit et le dépôt est refusé. */
+    public function testAPharmacyCanStopReceivingPrescriptions(): void
+    {
+        $this->assertTrue($this->call('GET', "/public/pharmacies/{$this->pharmacy}")[1]['accepts_requests'], 'ouvert par défaut');
+        $this->assertSame(204, $this->call('PUT', '/app/settings', ['settings' => ['accept_requests' => false]], 'owner')[0]);
+        $this->assertFalse($this->call('GET', "/public/pharmacies/{$this->pharmacy}")[1]['accepts_requests']);
+        [$st, $b] = $this->send();
+        $this->assertSame([409, 'requests_closed'], [$st, $b['error']['code']]);
+        $this->assertSame(422, $this->call('PUT', '/app/settings', ['settings' => ['accept_requests' => 'non']], 'owner')[0]);
+        $this->call('PUT', '/app/settings', ['settings' => ['accept_requests' => true]], 'owner');
+        $this->assertSame(201, $this->send()[0]);
+    }
 }

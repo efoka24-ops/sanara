@@ -84,10 +84,13 @@ export function PublicPharmacyPage() {
       <p className="muted">
         {[sheet.address, sheet.district, sheet.city, sheet.region].filter(Boolean).join(' · ')}
       </p>
+      {sheet.accepts_requests === false && <p className="notice">{t('pub.requestsClosed')}</p>}
       <p className="sheet__actions">
-        <Link className="sa-btn sa-btn--amber" to={`/pharmacies/${sheet.id}/envoyer`}>
-          {t('sheet.send')}
-        </Link>
+        {sheet.accepts_requests !== false && (
+          <Link className="sa-btn sa-btn--amber" to={`/pharmacies/${sheet.id}/envoyer`}>
+            {t('sheet.send')}
+          </Link>
+        )}
         <a
           className="sa-btn sa-btn--secondary"
           href={directionsLink(sheet)}

@@ -147,6 +147,20 @@ final class DashboardHttpTest extends TestCase
         $this->assertSame(401, $this->call('GET', '/app/dashboard')[0]);
     }
 
+    /** T286 (A12) : actions de démarrage du titulaire, cochées au fil de ce qui est fait. */
+    public function testTheOwnerGetsAStartChecklist(): void
+    {
+        $start = $this->dashboard('owner')['start'];
+        $this->assertSame(['products' => 0, 'to_price' => 0, 'team' => 4, 'photo' => false, 'device' => false, 'first_sale' => false, 'visible' => false], $start);
+        $para = $this->product('Paracétamol', 1000, 20);
+        $this->product('Amoxicilline', 0, 0);
+        $this->call('POST', '/app/cash/open', ['station' => 'C1', 'opening_float' => 0], 'owner');
+        $this->sell('owner', $para, 1, 1000);
+        $start = $this->dashboard('owner')['start'];
+        $this->assertSame([2, 1, true], [$start['products'], $start['to_price'], $start['first_sale']], 'un produit sans prix reste à vérifier');
+        $this->assertArrayNotHasKey('start', $this->dashboard('pharmacist'));
+    }
+
     public function testFiguresStayInsideThePharmacy(): void
     {
         $para = $this->product('Paracétamol', 1000, 20);

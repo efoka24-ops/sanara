@@ -35,6 +35,8 @@ export interface PublicSheet extends PublicPharmacy {
   duties: Duty[];
   services: string[];
   insurances: string[];
+  /** T286 (A11) : absent ou vrai tant que la pharmacie reçoit les ordonnances en ligne. */
+  accepts_requests?: boolean;
   email: string | null;
   /** Chemins des photos, à préfixer par l'adresse de l'API. */
   photos: string[];

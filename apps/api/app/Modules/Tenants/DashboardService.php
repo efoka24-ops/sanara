@@ -62,7 +62,30 @@ final class DashboardService
         if ($can('finance.read') || ($can('customers.write') && $can('reports.read'))) {
             $out['credit'] = $this->credit();
         }
+        if (($user['role_code'] ?? '') === 'owner') {
+            $out['start'] = $this->start();
+        }
         return $out;
+    }
+
+    /**
+     * T286 (A12) : où en est le démarrage de l'officine (catalogue, prix, équipe, photo, poste, première vente).
+     *
+     * @return array{products: int, to_price: int, team: int, photo: bool, device: bool, first_sale: bool, visible: bool}
+     */
+    private function start(): array
+    {
+        $tid = $this->ctx->require();
+        $n = fn (string $sql): int => (int) ($this->db->one($sql, [$tid])['n'] ?? 0);
+        return [
+            'products' => $n('SELECT COUNT(*) AS n FROM products WHERE tenant_id = ? AND active = 1'),
+            'to_price' => $n('SELECT COUNT(*) AS n FROM products WHERE tenant_id = ? AND active = 1 AND (sale_price IS NULL OR sale_price <= 0)'),
+            'team' => $n("SELECT COUNT(*) AS n FROM users WHERE tenant_id = ? AND role_code <> 'owner' AND deleted_at IS NULL AND status <> 'disabled'"),
+            'photo' => $n('SELECT COUNT(*) AS n FROM pharmacy_photos WHERE tenant_id = ?') > 0,
+            'device' => $n('SELECT COUNT(*) AS n FROM devices WHERE tenant_id = ?') > 0,
+            'first_sale' => $n('SELECT COUNT(*) AS n FROM sales WHERE tenant_id = ?') > 0,
+            'visible' => $n('SELECT COUNT(*) AS n FROM tenants WHERE id = ? AND public_visible = 1') > 0,
+        ];
     }
 
     /** @return array{today: array<string, int>, days: list<array{date: string, total: int}>} */

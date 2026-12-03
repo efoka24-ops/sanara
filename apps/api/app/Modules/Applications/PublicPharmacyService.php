@@ -128,7 +128,15 @@ final class PublicPharmacyService
             'distance_m' => null, 'week' => $week, 'duties' => $duties, 'email' => $r['email'],
             'services' => json_decode((string) $r['services'], true) ?? [],
             'insurances' => json_decode((string) $r['insurances'], true) ?? [],
+            'accepts_requests' => $this->acceptsRequests($id),
         ];
+    }
+
+    /** T286 (A11) : la pharmacie reçoit-elle les ordonnances en ligne ? Oui tant qu'elle n'a rien choisi. */
+    private function acceptsRequests(string $publicId): bool
+    {
+        $r = $this->db->one("SELECT s.setting_value FROM tenant_settings s JOIN public_pharmacies p ON p.tenant_id = s.tenant_id WHERE p.id = ? AND s.setting_key = 'accept_requests'", [$publicId]);
+        return $r === null || json_decode((string) $r['setting_value'], true) !== false;
     }
 
     /** @param list<string> $where @param list<mixed> $params @return list<array<string, mixed>> */

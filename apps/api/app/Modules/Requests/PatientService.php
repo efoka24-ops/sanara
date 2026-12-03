@@ -284,6 +284,11 @@ final class PatientService
     {
         $p = $this->db->one('SELECT tenant_id FROM public_pharmacies WHERE id = ? AND visible = ?', [$publicId, 1]) ?? throw new ApiException('not_found', 404);
         $this->ctx->set((string) $p['tenant_id']);
+        // T286 (A11) : la pharmacie a choisi de ne pas recevoir d'ordonnances en ligne.
+        $open = $this->db->one("SELECT setting_value FROM tenant_settings WHERE tenant_id = ? AND setting_key = 'accept_requests'", [$p['tenant_id']]);
+        if ($open !== null && json_decode((string) $open['setting_value'], true) === false) {
+            throw new ApiException('requests_closed', 409);
+        }
     }
 
     /** @return array<string, mixed> */

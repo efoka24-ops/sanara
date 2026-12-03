@@ -219,6 +219,14 @@ a.sa-btn {
   text-decoration: none;
   display: block;
 }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 .linklike {
   background: none;
   border: 0;
@@ -1950,4 +1958,103 @@ g:hover > .chart__bar {
 }
 .dash a.sa-btn.sa-btn--secondary {
   color: var(--sa-ink);
+}
+
+/* T286 : assistant de configuration et démarrage. */
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 12px;
+}
+.member-row {
+  display: grid;
+  grid-template-columns: 1.2fr 1.4fr 1fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+  border: 0;
+  margin: 8px 0;
+}
+.member-row .form-error {
+  grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+  .member-row {
+    grid-template-columns: 1fr;
+  }
+}
+.role-help {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+  display: grid;
+  gap: 6px;
+  color: var(--sa-muted);
+  font-size: 14px;
+}
+.role-help b {
+  color: var(--sa-ink);
+}
+.choice-list {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+.choice {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 16px 18px;
+  border: 1.5px solid var(--sa-line, #dfe7e2);
+  border-radius: 14px;
+  background: var(--sa-surface);
+  cursor: pointer;
+}
+.choice span {
+  display: grid;
+  gap: 4px;
+}
+.choice em {
+  font-style: normal;
+}
+.choice--on {
+  border-color: var(--sa-green-700);
+  background: var(--sa-green-100);
+}
+.start-list {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+  gap: 8px;
+}
+.start-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--sa-bg);
+}
+.start-list li.is-done {
+  color: var(--sa-muted);
+}
+.start-list .tick {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--sa-amber);
+  color: #fff;
+  font-weight: 700;
+  flex: none;
+}
+.start-list li.is-done .tick {
+  background: var(--sa-green-700);
+}
+.start-list li > span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
