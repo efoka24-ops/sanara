@@ -397,7 +397,7 @@ MVP 1 : US1→US8, US10→US12, US27, US28 · MVP 2 : US18, US19, US21→US24, U
 - [ ] T220 [P] [US13] Modèles `Customer`, `CreditAccount`, `LoyaltyPoints` (comptes clients et écritures de crédit faits ; reste la fidélité (T223))
 - [ ] T221 **[TDD]** [US13] Tests : plafond de crédit, règlements partiels, relances avec consentement (plafond, règlements partiels, retours et dépassement hors-ligne testés ; restent les relances (T223))
 - [x] T222 [US13] CRUD clients, comptes à crédit, relevés, reçus (`apps/api/src/modules/customers/`) (apps/api/app/Modules/Customers/ : fiches, plafonds, relevés, encaissements avec reçu, crédit à la caisse en ligne et hors-ligne)
-- [ ] T223 [US13] Relances automatiques SMS/email et programme de fidélité
+- [x] T223 [US13] Relances automatiques SMS/email et programme de fidélité (relance hebdomadaire par SMS et e-mail des clients qui ont un solde dû et ont accepté les relances (jamais deux fois dans la semaine) ; fidélité : 1 point par 1 000 FCFA, 100 points convertis en avoir de 1 000 FCFA sur le compte)
 - [x] T224 [US13] Pages clients et créances (`apps/web/src/app/(pharmacy)/clients/`) (apps/web/src/pages/CustomersPage.tsx)
 
 ## Phase 27 : V2 - US15 Fournisseurs, commandes, réceptions (P2)

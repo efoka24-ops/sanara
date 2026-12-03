@@ -79,6 +79,12 @@ final class EmailTemplates
             'en' => ['subject' => 'Your week at the pharmacy: {{ca}}',
                 'body' => "Hello,\n\nFrom {{du}} to {{au}}:\n- revenue: {{ca}}\n- tickets: {{tickets}}\n- margin: {{marge}}\n- out-of-stock products: {{ruptures}}\n- value of dormant products: {{dormants}}\n\nDetails are in Reports."],
         ],
+        'debt_reminder' => [
+            'fr' => ['subject' => '{{pharmacie}} : votre solde à régler',
+                'body' => "Bonjour {{client}},\n\nVotre compte à {{pharmacie}} présente un solde de {{montant}}. Merci de passer le régler à votre prochaine visite.\n\nVous recevez ce message parce que vous avez accepté les relances ; demandez à la pharmacie de les arrêter quand vous voulez."],
+            'en' => ['subject' => '{{pharmacie}}: your balance to settle',
+                'body' => "Hello {{client}},\n\nYour account at {{pharmacie}} shows a balance of {{montant}}. Please settle it on your next visit.\n\nYou receive this because you agreed to reminders; ask the pharmacy to stop them at any time."],
+        ],
         'supplier_due' => [
             'fr' => ['subject' => 'Échéance fournisseur : {{facture}} le {{echeance}}',
                 'body' => "Bonjour,\n\nLa facture {{facture}} de {{fournisseur}} ({{montant}}) arrive à échéance le {{echeance}}.\n\nRetrouvez l'échéancier dans Achats, onglet Dettes."],

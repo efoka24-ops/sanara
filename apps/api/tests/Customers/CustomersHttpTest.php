@@ -212,4 +212,41 @@ final class CustomersHttpTest extends TestCase
         $this->assertSame(500, $results[2]['conflicts'][0]['details']['over']);
         $this->assertSame(2000, $this->balance($customer), 'la marchandise est partie : la dette est enregistrée');
     }
+
+    /** T223 : points de fidélité gagnés à chaque vente, convertis en avoir ; relance hebdomadaire des débiteurs consentants. */
+    public function testLoyaltyPointsAndWeeklyRemindersOfConsentingDebtors(): void
+    {
+        $customer = $this->call('POST', '/app/customers', ['name' => 'Mme Ekwalla', 'phone' => '+237 690000000', 'email' => 'ekwalla@exemple.cm', 'credit_limit' => 200000, 'reminder_consent' => true], 'owner')[1]['id'];
+        $silent = $this->call('POST', '/app/customers', ['name' => 'Sans relance', 'credit_limit' => 200000, 'reminder_consent' => false], 'owner')[1]['id'];
+        $product = $this->product(1000, 300);
+        $this->openTill();
+        // 120 000 FCFA à crédit : 120 points.
+        $this->assertSame(201, $this->call('POST', '/app/sales', ['customer_id' => $customer, 'lines' => [['product_id' => $product, 'qty' => 120]], 'payments' => [['method' => 'credit', 'amount' => 120000]]], 'cashier')[0]);
+        $this->call('POST', '/app/sales', ['customer_id' => $silent, 'lines' => [['product_id' => $product, 'qty' => 2]], 'payments' => [['method' => 'credit', 'amount' => 2000]]], 'cashier');
+        $this->assertSame(120, $this->call('GET', "/app/customers/$customer", null, 'owner')[1]['loyalty_points']);
+
+        $this->assertSame(422, $this->call('POST', "/app/customers/$customer/loyalty/redeem", ['points' => 150], 'owner')[0], 'par tranches de 100');
+        [$st, $r] = $this->call('POST', "/app/customers/$customer/loyalty/redeem", ['points' => 100], 'owner');
+        $this->assertSame([200, 1000, 20], [$st, $r['credit'], $r['points']]);
+        $this->assertSame(119000, $this->balance($customer), 'l’avoir réduit la dette');
+
+        $s = new Services($this->db, $this->clock, Config::fromEnv(['APP_ENV' => 'testing', 'JWT_SECRET' => 'test-secret-with-at-least-32-characters!!']), new EncryptedStorage(sys_get_temp_dir() . '/sa-' . bin2hex(random_bytes(3)), random_bytes(32), 'url-secret-0123456789-0123456789-xx'));
+        $s->tenant->set('T1');
+        $sms = new class implements \Sanara\Modules\Notifications\Sms\SmsProvider {
+            /** @var list<string> */
+            public array $to = [];
+
+            public function send(string $phone, string $message): string
+            {
+                $this->to[] = $phone;
+                return 'x';
+            }
+        };
+        $this->assertSame(1, $s->customers->remindDebtors($sms, $s->jobs, 'Pharmacie T1'), 'seulement le client qui a accepté');
+        $this->assertSame(['+237 690000000'], $sms->to);
+        $this->assertNotNull($this->db->one("SELECT id FROM jobs WHERE payload LIKE '%debt_reminder%' AND payload LIKE '%ekwalla@exemple.cm%'"));
+        $this->assertSame(0, $s->customers->remindDebtors($sms, $s->jobs, 'Pharmacie T1'), 'pas deux fois dans la semaine');
+        $this->clock->advance('+8 days');
+        $this->assertSame(1, $s->customers->remindDebtors($sms, $s->jobs, 'Pharmacie T1'));
+    }
 }

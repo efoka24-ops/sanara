@@ -862,6 +862,7 @@ final class Routes
                 $s->audit->record('customer.create', ['user_id' => $actor($q), 'tenant_id' => $q->getAttribute('tenantId'), 'entity' => 'customer', 'entity_id' => $id]);
                 return $json($r, ['id' => $id], 201);
             })->add($perm('customers.write'));
+            $g->post('/customers/{id}/loyalty/redeem', fn (Request $q, Response $r, array $a) => $json($r, $s->customers->redeem($a['id'], (int) ($body($q)['points'] ?? 0), $actor($q))))->add($perm('customers.write'));
             $g->get('/customers/{id}', fn (Request $q, Response $r, array $a) => $json($r, $s->customers->get($a['id'])))->add($perm('customers.read'));
             $g->post('/customers/{id}', function (Request $q, Response $r, array $a) use ($s, $body, $actor) {
                 $s->customers->update($a['id'], $body($q));

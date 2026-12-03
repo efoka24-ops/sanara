@@ -127,6 +127,10 @@ final class SalesService
                 $issued[$i] = ['status' => $l['status'], 'product_id' => $l['product_id'], 'name' => $l['name'], 'qty' => $l['qty'],
                     'allocations' => $this->stock->issue($l['product_id'], $l['qty'], 'sale', 'sale', $id, $userId, 'Vente ' . $number)];
             }
+            // T223 : points de fidélité du client connu.
+            if ($customer !== '') {
+                $this->customers->earn($customer, $total);
+            }
             // US17 : reste à délivrer et registre des stupéfiants.
             $this->patients?->afterSale($patientCtx, $id, $issued, ['ref' => $presc['ref'] ?? null, 'prescriber' => $presc['prescriber'] ?? null, 'patient_name' => $presc['patient_name'] ?? null], $pharmacist);
             if ($request !== '') {

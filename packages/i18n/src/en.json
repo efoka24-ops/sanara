@@ -1469,5 +1469,8 @@
   "backup.restore": "Restore",
   "backup.confirm": "Restore this backup? Sanara restarts; sales made on this computer since then and not yet sent will be lost.",
   "err.till_open": "Close the till first.",
-  "err.backup_invalid": "Unreadable backup."
+  "err.backup_invalid": "Unreadable backup.",
+  "cust.points": "Loyalty points: {n}",
+  "cust.redeem": "Convert into a {credit} credit",
+  "cust.kind.loyalty": "Loyalty credit"
 }

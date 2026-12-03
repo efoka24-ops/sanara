@@ -16,6 +16,7 @@ interface Account {
 interface Statement extends Account {
   email: string;
   reminder_consent: boolean;
+  loyalty_points?: number;
   entries: {
     id: string;
     kind: string;
@@ -194,6 +195,25 @@ export function CustomersPage() {
           <div className="stack">
             <p className="pos__total">
               <span>{t('cust.balance')}</span> <b>{money(open.balance)}</b>
+            </p>
+            {/* T223 : points de fidélité, 100 points = 1 000 FCFA d'avoir. */}
+            <p className="row">
+              <span>{t('cust.points', { n: open.loyalty_points ?? 0 })}</span>
+              {can('customers.write') && (open.loyalty_points ?? 0) >= 100 && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={async () => {
+                    const pts = Math.floor((open.loyalty_points ?? 0) / 100) * 100;
+                    await api('POST', `/app/customers/${open.id}/loyalty/redeem`, { points: pts });
+                    setOpen(await api<Statement>('GET', `/app/customers/${open.id}`));
+                  }}
+                >
+                  {t('cust.redeem', {
+                    credit: money(Math.floor((open.loyalty_points ?? 0) / 100) * 1000),
+                  })}
+                </Button>
+              )}
             </p>
             <Table
               rowKey={(e: Statement['entries'][number]) => e.id}

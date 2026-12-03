@@ -67,6 +67,7 @@ final class CustomerService
             'id' => $c['id'], 'name' => $c['name'], 'phone' => (string) $c['phone'], 'email' => (string) $c['email'], 'credit_limit' => (int) $c['credit_limit'],
             'reminder_consent' => (int) $c['reminder_consent'] === 1, 'active' => (int) $c['active'] === 1,
             'balance' => array_sum(array_column($entries, 'amount')), 'entries' => $entries,
+            'loyalty_points' => (int) ($c['loyalty_points'] ?? 0), 'last_reminded_at' => $c['last_reminded_at'] ?? null,
         ];
     }
 
@@ -193,6 +194,79 @@ final class CustomerService
             }
         }
         return ['number' => $e['receipt_number'], 'date' => $e['created_at'], 'customer' => $c['name'], 'amount' => -(int) $e['amount'], 'method' => $e['method'], 'reference' => $e['reference'], 'balance' => $after];
+    }
+
+    /** T223 : 1 point de fidélité par tranche de 1 000 FCFA achetée ; 100 points valent un avoir de 1 000 FCFA. */
+    public const POINT_PER = 1000;
+    public const REDEEM_STEP = 100;
+    public const REDEEM_VALUE = 1000;
+
+    /** Points gagnés par une vente à un client connu (dans la transaction de la vente). */
+    public function earn(string $id, int $total): void
+    {
+        $points = intdiv(max(0, $total), self::POINT_PER);
+        if ($points > 0) {
+            $this->db->execute('UPDATE customers SET loyalty_points = loyalty_points + ? WHERE id = ? AND tenant_id = ?', [$points, $id, $this->ctx->require()]);
+        }
+    }
+
+    /**
+     * Conversion des points en avoir sur le compte du client (écriture négative : elle réduit sa dette ou lui laisse un crédit).
+     *
+     * @return array{points: int, credit: int}
+     */
+    public function redeem(string $id, int $points, string $userId): array
+    {
+        $c = $this->row($id);
+        if ($points < self::REDEEM_STEP || $points % self::REDEEM_STEP !== 0 || $points > (int) $c['loyalty_points']) {
+            throw new ApiException('validation_failed', 422, ['fields' => ['points' => 'invalid']]);
+        }
+        $credit = intdiv($points, self::REDEEM_STEP) * self::REDEEM_VALUE;
+        $this->db->transaction(function () use ($id, $points, $credit, $userId): void {
+            $this->db->execute('UPDATE customers SET loyalty_points = loyalty_points - ? WHERE id = ? AND tenant_id = ?', [$points, $id, $this->ctx->require()]);
+            $this->entry($id, 'loyalty', -$credit, $userId, ['reference' => "$points points"]);
+        });
+        return ['points' => (int) $c['loyalty_points'] - $points, 'credit' => $credit];
+    }
+
+    /**
+     * T223 : relance des clients qui doivent de l'argent et ont accepté les relances, au plus une fois par semaine,
+     * par SMS (numéro connu) et par e-mail (adresse connue).
+     */
+    public function remindDebtors(\Sanara\Modules\Notifications\Sms\SmsProvider $sms, \Sanara\Common\Jobs\JobQueue $jobs, string $pharmacy): int
+    {
+        $tid = $this->ctx->require();
+        $limit = $this->clock->stamp($this->clock->now()->modify('-7 days'));
+        $rows = $this->db->all(
+            'SELECT c.id, c.name, c.phone, c.email, COALESCE(SUM(e.amount), 0) AS balance FROM customers c
+             LEFT JOIN customer_entries e ON e.tenant_id = c.tenant_id AND e.customer_id = c.id
+             WHERE c.tenant_id = ? AND c.active = 1 AND c.reminder_consent = 1 AND (c.last_reminded_at IS NULL OR c.last_reminded_at < ?)
+             GROUP BY c.id, c.name, c.phone, c.email HAVING COALESCE(SUM(e.amount), 0) > 0',
+            [$tid, $limit],
+        );
+        $n = 0;
+        foreach ($rows as $c) {
+            $amount = number_format((int) $c['balance'], 0, ',', ' ') . ' FCFA';
+            $sent = false;
+            if (trim((string) $c['phone']) !== '') {
+                try {
+                    // Sans accents : un SMS tient en 160 caractères.
+                    $sms->send((string) $c['phone'], mb_substr("$pharmacy : votre solde est de $amount. Merci de passer le regler. Repondez STOP pour ne plus etre relance.", 0, 160));
+                    $sent = true;
+                } catch (\Sanara\Modules\Notifications\Sms\SmsException) {
+                    // L'e-mail reste possible.
+                }
+            }
+            if (trim((string) $c['email']) !== '') {
+                $jobs->push('mail', ['template' => 'debt_reminder', 'to' => $c['email'], 'locale' => 'fr', 'vars' => ['client' => $c['name'], 'pharmacie' => $pharmacy, 'montant' => $amount]]);
+                $sent = true;
+            }
+            if ($sent) {
+                $this->db->execute('UPDATE customers SET last_reminded_at = ? WHERE id = ?', [$this->clock->stamp(), $c['id']]);
+                $n++;
+            }
+        }
+        return $n;
     }
 
     public function balance(string $id): int

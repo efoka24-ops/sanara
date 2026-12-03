@@ -1469,5 +1469,8 @@
   "backup.restore": "Restaurer",
   "backup.confirm": "Restaurer cette sauvegarde ? Sanara redémarre ; les ventes faites depuis cette date sur ce poste et non envoyées seront perdues.",
   "err.till_open": "Fermez d’abord la caisse.",
-  "err.backup_invalid": "Sauvegarde illisible."
+  "err.backup_invalid": "Sauvegarde illisible.",
+  "cust.points": "Points de fidélité : {n}",
+  "cust.redeem": "Convertir en avoir de {credit}",
+  "cust.kind.loyalty": "Avoir fidélité"
 }
