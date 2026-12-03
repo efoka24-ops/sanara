@@ -1149,5 +1149,8 @@
   "team.right.back": "Voir stock, achats et finance",
   "team.activationHint": "Un lien d’activation part par e-mail ; un code est aussi envoyé par SMS si un numéro est donné. La personne choisit elle-même son code PIN de caisse à 4 chiffres. Les droits s’ajustent ensuite dans la liste.",
   "common.yes": "Oui",
-  "common.no": "Non"
+  "common.no": "Non",
+  "pay.method.insurer": "Tiers payant",
+  "pay.insurerRef": "Organisme et n° de prise en charge",
+  "pay.insurerExample": "Ex. Mutuelle exemple · PEC-778"
 }

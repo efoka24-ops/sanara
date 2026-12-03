@@ -8,7 +8,7 @@ use Sanara\Modules\Documents\PrintPage as P;
 /** Ticket 58/80 mm, facture A4 et rapport Z, pilotés par les paramètres de la pharmacie. */
 final class SalesDocuments
 {
-    private const METHODS = ['cash' => 'Espèces', 'momo_mtn' => 'MTN MoMo', 'momo_orange' => 'Orange Money', 'card' => 'Carte', 'credit' => 'Crédit'];
+    private const METHODS = ['cash' => 'Espèces', 'momo_mtn' => 'MTN MoMo', 'momo_orange' => 'Orange Money', 'card' => 'Carte', 'credit' => 'Crédit', 'insurer' => 'Tiers payant'];
 
     /**
      * @param array<string, mixed> $sale vente complète (SalesService::get)
@@ -38,6 +38,9 @@ final class SalesDocuments
         $b .= '<tr class="tot"><td>TOTAL TTC</td><td class="n">' . P::money((int) $sale['total'], $cur) . '</td></tr><tr><td>dont TVA</td><td class="n">' . P::money((int) $sale['vat_total'], $cur) . '</td></tr>';
         foreach ($sale['payments'] as $p) {
             $b .= '<tr><td>' . P::e(self::METHODS[$p['method']] ?? $p['method']) . '</td><td class="n">' . P::money((int) $p['tendered'], $cur) . '</td></tr>';
+            if ($p['method'] === 'insurer' && trim((string) ($p['reference'] ?? '')) !== '') {
+                $b .= '<tr><td colspan="2">' . P::e((string) $p['reference']) . '</td></tr>';
+            }
         }
         if ((int) $sale['change'] > 0) {
             $b .= '<tr><td>Rendu</td><td class="n">' . P::money((int) $sale['change'], $cur) . '</td></tr>';

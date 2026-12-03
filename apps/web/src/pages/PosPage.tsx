@@ -65,7 +65,7 @@ interface Pickup {
     vat_bp: number;
   }[];
 }
-const METHODS: PayMethod[] = ['cash', 'momo_mtn', 'momo_orange', 'card', 'credit'];
+const METHODS: PayMethod[] = ['cash', 'momo_mtn', 'momo_orange', 'card', 'credit', 'insurer'];
 const DENOMS = [10000, 5000, 2000, 1000, 500, 100, 50, 25, 10, 5];
 
 export function PosPage() {
@@ -769,9 +769,13 @@ export function PosPage() {
                     setRows(rows.map((x, k) => (k === i ? { ...x, amount: e.target.value } : x)))
                   }
                 />
-                {(r.method === 'momo_mtn' || r.method === 'momo_orange' || r.method === 'card') && (
+                {(r.method === 'momo_mtn' ||
+                  r.method === 'momo_orange' ||
+                  r.method === 'card' ||
+                  r.method === 'insurer') && (
                   <Field
-                    label={t('pay.reference')}
+                    label={t(r.method === 'insurer' ? 'pay.insurerRef' : 'pay.reference')}
+                    placeholder={r.method === 'insurer' ? t('pay.insurerExample') : undefined}
                     value={r.reference}
                     onChange={(e) =>
                       setRows(

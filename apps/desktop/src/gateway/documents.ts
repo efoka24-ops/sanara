@@ -6,6 +6,7 @@ const METHODS: Record<string, string> = {
   cash: 'Espèces',
   momo_mtn: 'MTN MoMo',
   momo_orange: 'Orange Money',
+  insurer: 'Tiers payant',
   card: 'Carte',
   credit: 'Crédit',
 };

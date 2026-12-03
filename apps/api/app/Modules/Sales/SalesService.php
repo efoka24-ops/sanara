@@ -17,7 +17,7 @@ use Sanara\Modules\Stock\StockService;
 /** US10 : vente au comptoir. Prix lus côté serveur, FEFO à la vente, contrôles réglementaires et remises plafonnées. */
 final class SalesService
 {
-    public const METHODS = ['cash', 'momo_mtn', 'momo_orange', 'card', 'credit'];
+    public const METHODS = ['cash', 'momo_mtn', 'momo_orange', 'card', 'credit', 'insurer'];
 
     public function __construct(
         private readonly Db $db,
@@ -82,7 +82,7 @@ final class SalesService
             throw new ApiException('payment_insufficient', 422, ['total' => $total]);
         }
         foreach ((array) ($in['payments'] ?? []) as $p) {
-            if (in_array($p['method'] ?? '', ['momo_mtn', 'momo_orange', 'card'], true) && trim((string) ($p['reference'] ?? '')) === '') {
+            if (in_array($p['method'] ?? '', ['momo_mtn', 'momo_orange', 'card', 'insurer'], true) && trim((string) ($p['reference'] ?? '')) === '') {
                 throw new ApiException('validation_failed', 422, ['fields' => ['payments.reference' => 'required']]);
             }
         }
@@ -201,7 +201,7 @@ final class SalesService
         foreach ($raw as $p) {
             $method = (string) ($p['method'] ?? '');
             // Le Mobile Money n'est proposé par le poste que réseau présent (règle côté poste) ; référence exigée.
-            if (in_array($method, ['momo_mtn', 'momo_orange', 'card'], true) && trim((string) ($p['reference'] ?? '')) === '') {
+            if (in_array($method, ['momo_mtn', 'momo_orange', 'card', 'insurer'], true) && trim((string) ($p['reference'] ?? '')) === '') {
                 throw new ApiException('validation_failed', 422, ['fields' => ['payments.reference' => 'required']]);
             }
         }

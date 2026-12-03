@@ -222,7 +222,10 @@ export class LocalPos {
         if (mobile && this.context.online?.() !== true) {
           throw new PosError('payment_offline_forbidden');
         }
-        if ((mobile || payment.method === 'card') && !filled(payment.reference)) {
+        if (
+          (mobile || payment.method === 'card' || payment.method === 'insurer') &&
+          !filled(payment.reference)
+        ) {
           throw invalid('payments.reference');
         }
         if (payment.method === 'credit' && !filled(input.customerId)) {

@@ -141,6 +141,24 @@ final class SalesHttpTest extends TestCase
         $this->assertNotNull($me['last_login_at']);
     }
 
+    /** T301 (H4) : tiers payant, avec l'organisme et le n° de prise en charge, à côté de la part patient. */
+    public function testThirdPartyPayerNeedsItsReference(): void
+    {
+        $owner = $this->tok('owner');
+        $cashier = $this->tok('cashier');
+        $pid = $this->product($owner, 'Vitamine C', 'free', 2000);
+        $this->call('POST', '/app/cash/open', ['station' => 'C1', 'opening_float' => 0], $cashier);
+        $lines = [['product_id' => $pid, 'qty' => 1]];
+        $missing = $this->call('POST', '/app/sales', ['lines' => $lines, 'payments' => [['method' => 'insurer', 'amount' => 1600], ['method' => 'cash', 'amount' => 400]]], $cashier);
+        $this->assertSame(422, $missing[0], 'organisme et n° de prise en charge obligatoires');
+        $ok = $this->call('POST', '/app/sales', ['lines' => $lines, 'payments' => [['method' => 'insurer', 'amount' => 1600, 'reference' => 'Mutuelle exemple · PEC-778'], ['method' => 'cash', 'amount' => 500]]], $cashier);
+        $this->assertSame(201, $ok[0]);
+        $this->assertSame(100, $ok[1]['change'] ?? 100);
+        $ticket = $this->call('GET', "/app/sales/{$ok[1]['id']}/receipt", null, $cashier)[2];
+        $this->assertStringContainsString('Tiers payant', $ticket);
+        $this->assertStringContainsString('PEC-778', $ticket);
+    }
+
     public function testRegulatedProductNeedsPrescriptionAndDispensingPharmacist(): void
     {
         $owner = $this->tok('owner');

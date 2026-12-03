@@ -1149,5 +1149,8 @@
   "team.right.back": "See stock, purchases and finance",
   "team.activationHint": "An activation link is sent by e-mail; a code also goes by text if a number is given. The person chooses their own 4-digit till PIN. Rights can then be adjusted in the list.",
   "common.yes": "Yes",
-  "common.no": "No"
+  "common.no": "No",
+  "pay.method.insurer": "Third-party payer",
+  "pay.insurerRef": "Insurer and coverage number",
+  "pay.insurerExample": "e.g. Example insurer · PEC-778"
 }

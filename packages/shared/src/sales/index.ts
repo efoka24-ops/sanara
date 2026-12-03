@@ -24,7 +24,7 @@ export function saleLine(
   return { gross, discount, total, vat: ratio(total, vatBp, 10000 + vatBp) };
 }
 
-export type PayMethod = 'cash' | 'momo_mtn' | 'momo_orange' | 'card' | 'credit';
+export type PayMethod = 'cash' | 'momo_mtn' | 'momo_orange' | 'card' | 'credit' | 'insurer';
 export interface PaymentInput {
   method: PayMethod;
   amount: number;
