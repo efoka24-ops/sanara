@@ -117,7 +117,9 @@ final class DashboardHttpTest extends TestCase
         $this->assertSame(['out' => 1, 'low' => 1, 'expiring' => 1], array_intersect_key($d['stock'], ['out' => 1, 'low' => 1, 'expiring' => 1]));
         $this->assertSame(['open' => 0, 'urgent' => 0, 'latest' => []], $d['requests']);
         $this->assertArrayHasKey('till', $d, 'le titulaire peut aussi vendre');
-        $this->assertSame('owner@t.cm', $d['user']['email']);
+        $this->assertSame(['owner@t.cm', null], [$d['user']['email'], $d['user']['name']]);
+        $this->db->execute("UPDATE users SET display_name = 'Dr Ngo' WHERE email = 'owner@t.cm'");
+        $this->assertSame('Dr Ngo', $this->dashboard('owner')['user']['name'], 'salué par son nom');
     }
 
     public function testTheCashierSeesOnlyTheirTillAndTheirSales(): void

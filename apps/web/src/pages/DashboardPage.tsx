@@ -8,7 +8,7 @@ import { money } from '../lib/common';
 import { when } from '../lib/requests';
 
 interface Dashboard {
-  user: { email: string; role: string };
+  user: { email: string; name: string | null; role: string };
   sales?: {
     today: { total: number; tickets: number; average: number; yesterday: number };
     days: { date: string; total: number }[];
@@ -164,7 +164,7 @@ export function DashboardPage() {
     day: 'numeric',
     month: 'long',
   }).format(new Date());
-  const name = d?.user.email.split('@')[0] ?? '';
+  const name = d?.user.name || (d?.user.email.split('@')[0] ?? '');
   const sales = d?.sales;
   const change =
     sales && sales.today.yesterday > 0

@@ -40,8 +40,8 @@ final class DashboardService
     public function summary(string $userId): array
     {
         $can = fn (string $p) => $this->authz->can($userId, $p);
-        $user = $this->db->one('SELECT email, role_code FROM users WHERE id = ?', [$userId]) ?? [];
-        $out = ['user' => ['email' => $user['email'] ?? '', 'role' => $user['role_code'] ?? ''], 'role' => $user['role_code'] ?? ''];
+        $user = $this->db->one('SELECT email, display_name, role_code FROM users WHERE id = ?', [$userId]) ?? [];
+        $out = ['user' => ['email' => $user['email'] ?? '', 'name' => $user['display_name'] ?? null, 'role' => $user['role_code'] ?? ''], 'role' => $user['role_code'] ?? ''];
         if ($can('reports.read') || $can('finance.read')) {
             $out['sales'] = $this->sales();
         }
