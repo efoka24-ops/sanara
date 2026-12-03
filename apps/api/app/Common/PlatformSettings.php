@@ -18,6 +18,8 @@ final class PlatformSettings
         'reservation_release_hours' => '24',
         'maintenance' => '0',
         'desktop_version' => '1.0.0',
+        // T284 : code par SMS et e-mail sur chaque nouvel appareil (désactivé tant que le super admin ne l'active pas).
+        'new_device_code' => '0',
     ];
 
     /** @var array<string, string>|null */

@@ -74,6 +74,7 @@ interface Body {
   refresh?: string;
   pin?: string;
   user_id?: string;
+  code_token?: string;
   name?: string;
   station?: string;
   opening_float?: number;
@@ -97,6 +98,10 @@ interface Auth {
   user?: unknown;
   mfa_required?: boolean;
   mfa_token?: string;
+  code_required?: boolean;
+  code_token?: string;
+  reason?: string;
+  device_token?: string;
 }
 
 const ERROR_STATUS: Record<string, number> = {
@@ -129,7 +134,7 @@ export class Gateway {
   private readonly state: SqliteState;
   private readonly sessions = new Map<string, Session>();
   /** Connexions en attente du second facteur : jeton intermédiaire → identifiants. */
-  private readonly awaitingMfa = new Map<string, { email: string; password: string }>();
+  private readonly awaitingMfa = new Map<string, { email: string; password: string | null }>();
   private current: Session | null = null;
   private online = true;
   private running: Promise<void> | null = null;
@@ -222,6 +227,8 @@ export class Gateway {
       }
       if (route === '/auth/login') return await this.login(body(), text);
       if (route === '/auth/mfa/verify') return await this.verifyMfa(body(), text);
+      if (route === '/auth/code/verify') return await this.verifyCode(body(), text, false);
+      if (route === '/auth/code/resend') return await this.verifyCode(body(), text, true);
       if (route === '/auth/station/staff') return await this.stationStaff(text);
       if (route === '/auth/pin-login') return await this.pinLogin(body(), text);
 
@@ -334,7 +341,38 @@ export class Gateway {
       this.awaitingMfa.set(String(data.mfa_token ?? ''), { email, password });
       return json(data);
     }
+    if (data.code_required) {
+      // Nouvel appareil : le mot de passe resservira hors ligne. Double vérification par SMS : jamais.
+      if (data.reason === 'sms_2fa') this.accounts.forget(email);
+      this.awaitingMfa.set(String(data.code_token ?? ''), {
+        email,
+        password: data.reason === 'sms_2fa' ? null : password,
+      });
+      return json(data);
+    }
     return this.signedIn(email, password, data);
+  }
+
+  /** T284, T073 : code reçu par SMS ou e-mail, puis session locale comme après une connexion. */
+  private async verifyCode(body: Body, text: string, resend: boolean): Promise<Response> {
+    const challenge = String(body.code_token ?? '');
+    const pending = this.awaitingMfa.get(challenge);
+    const response = await this.send(resend ? '/auth/code/resend' : '/auth/code/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: text,
+    });
+    const data = (await response.json()) as Auth;
+    if (!response.ok || !pending) return json(data, response.status);
+    this.awaitingMfa.delete(challenge);
+    if (resend) {
+      this.awaitingMfa.set(String(data.code_token ?? ''), pending);
+      return json(data);
+    }
+    const reply = await this.signedIn(pending.email, pending.password, data);
+    if (!data.device_token || !reply.ok) return reply;
+    // Le jeton d'appareil de confiance revient à l'interface, qui le garde pour la prochaine connexion.
+    return json({ ...((await reply.json()) as object), device_token: data.device_token });
   }
 
   /** A7 : équipe du poste reconnu ; sans réseau, les membres déjà connectés ici avec un PIN. */

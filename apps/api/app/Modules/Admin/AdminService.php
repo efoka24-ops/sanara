@@ -388,7 +388,7 @@ final class AdminService
             if (isset($rules[$k]) && (!ctype_digit($v) || (int) $v < $rules[$k][0] || (int) $v > $rules[$k][1])) {
                 throw new ApiException('validation_failed', 422, ['fields' => [$k => 'invalid']]);
             }
-            if (in_array($k, ['admin_mfa', 'maintenance'], true) && !in_array($v, ['0', '1'], true)) {
+            if (in_array($k, ['admin_mfa', 'maintenance', 'new_device_code'], true) && !in_array($v, ['0', '1'], true)) {
                 throw new ApiException('validation_failed', 422, ['fields' => [$k => 'invalid']]);
             }
             if ($k === 'desktop_version' && !preg_match('/^\d+\.\d+\.\d+$/', $v)) {

@@ -13,6 +13,7 @@ function fakeServer() {
   const state = {
     down: false,
     mfa: false,
+    deviceCode: false,
     password: PASSWORD,
     logins: 0,
     refreshes: 0,
@@ -47,7 +48,20 @@ function fakeServer() {
         return json({ error: { code: 'invalid_credentials' } }, 401);
       }
       if (state.mfa) return json({ mfa_required: true, mfa_token: 'm' });
+      if (state.deviceCode && body.device_token !== 'dt-1') {
+        return json({
+          code_required: true,
+          reason: 'new_device',
+          code_token: 'c1',
+          phone: null,
+          email: 'c•••@t.cm',
+        });
+      }
       return json(tokens());
+    }
+    if (route === '/auth/code/verify') {
+      if (body.code !== '000000') return json({ error: { code: 'invalid_credentials' } }, 401);
+      return json({ ...tokens(), ...(body.trust ? { device_token: 'dt-1' } : {}) });
     }
     if (route === '/auth/mfa/verify') return json(tokens());
     if (route === '/auth/station/staff') {
@@ -508,6 +522,28 @@ describe('caisse du poste', () => {
       204,
     );
     expect((await call('GET', '/app/pos/held', undefined, access)).body.items).toEqual([]);
+  });
+});
+
+describe('code sur un nouvel appareil (T284)', () => {
+  it('relaie le code, rend le jeton d’appareil et garde la connexion hors ligne', async () => {
+    server.state.deviceCode = true;
+    const step = await call('POST', '/auth/login', { email: 'c@t.cm', password: PASSWORD });
+    expect(step.body).toMatchObject({ code_required: true, code_token: 'c1' });
+    const wrong = await call('POST', '/auth/code/verify', { code_token: 'c1', code: '111111' });
+    expect(wrong.status).toBe(401);
+    const ok = await call('POST', '/auth/code/verify', {
+      code_token: 'c1',
+      code: '000000',
+      trust: true,
+    });
+    await gateway.idle();
+    expect(ok.status).toBe(200);
+    expect(ok.body.access).toMatch(/^local\./);
+    expect((ok.body as unknown as { device_token: string }).device_token).toBe('dt-1');
+
+    server.state.down = true;
+    expect((await signIn()).status).toBe(200);
   });
 });
 

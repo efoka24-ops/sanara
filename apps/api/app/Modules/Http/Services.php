@@ -70,6 +70,8 @@ final class Services
     public readonly \Sanara\Modules\Security\SessionService $sessions;
     public readonly \Sanara\Modules\Security\PinService $pin;
     public readonly \Sanara\Modules\Security\StationService $stations;
+    public readonly \Sanara\Modules\Security\DeviceTrustService $trustedDevices;
+    public readonly \Sanara\Modules\Security\SmsMfaService $smsMfa;
     public readonly PublicPharmacyService $publicPharmacies;
     public readonly \Sanara\Modules\Applications\PublicPharmacyProjection $publicProjection;
     public readonly CaptchaVerifier $captcha;
@@ -97,6 +99,7 @@ final class Services
         $key = base64_decode($config->storageKey, true);
         $box = new \Sanara\Common\Crypto\SecretBox($key !== false && strlen($key) === 32 ? $key : sodium_crypto_generichash('sanara-mfa|' . $config->jwtSecret));
         $this->mfa = new \Sanara\Modules\Security\MfaService($db, $clock, $box, 'Sanara');
+        $this->trustedDevices = new \Sanara\Modules\Security\DeviceTrustService($db, $clock);
         $this->auth = new AuthService($users, $hasher, $this->jwt, new RefreshTokenService($db, $clock), $clock, $this->mfa, fn (): bool => $config->enforceAdminMfa && $this->platform->on('admin_mfa'), function (array $u) use ($db): void {
             // Prévient le titulaire de la pharmacie (ou l'intéressé s'il n'y en a pas) qu'un compte vient d'être verrouillé.
             $to = $u['tenant_id'] !== null
@@ -105,7 +108,8 @@ final class Services
             foreach ($to !== [] ? $to : [$u['email']] as $email) {
                 $this->jobs->push('mail', ['template' => 'account_locked', 'to' => $email, 'locale' => 'fr', 'vars' => ['compte' => $u['email']]]);
             }
-        });
+        }, $this->trustedDevices, $this->otp, fn (): bool => $this->platform->on('new_device_code'));
+        $this->smsMfa = new \Sanara\Modules\Security\SmsMfaService($db, $clock, $this->otp, $hasher);
         $this->passwordReset = new \Sanara\Modules\Security\PasswordResetService($db, $clock, $hasher, $this->jobs, $config->appUrl);
         $this->sessions = new \Sanara\Modules\Security\SessionService($db, $clock);
         $this->pin = new \Sanara\Modules\Security\PinService($db, $hasher);

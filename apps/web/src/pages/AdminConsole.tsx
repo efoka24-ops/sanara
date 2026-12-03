@@ -1359,7 +1359,7 @@ export function AdminCountriesPage() {
 
 /* ---------- B10 : paramètres globaux ---------- */
 const NUMERIC = ['link_validity_hours', 'request_quota_per_day', 'reservation_release_hours'];
-const FLAGS = ['admin_mfa', 'maintenance'];
+const FLAGS = ['admin_mfa', 'new_device_code', 'maintenance'];
 export function AdminSettingsPage() {
   const { t } = useT();
   const toast = useToast();

@@ -33,6 +33,13 @@ final class JwtService
         return JWT::encode(['iss' => 'sanara', 'sub' => $userId, 'pur' => 'mfa', 'dev' => $deviceId, 'lbl' => $label, 'iat' => $now, 'exp' => $now + 300], $this->secret, 'HS256');
     }
 
+    /** Jeton intermédiaire (15 min) de l'étape « code reçu par SMS ou e-mail » (T284, T073). */
+    public function issueCode(string $userId, string $challenge, string $reason, ?string $deviceId, ?string $label): string
+    {
+        $now = $this->clock->now()->getTimestamp();
+        return JWT::encode(['iss' => 'sanara', 'sub' => $userId, 'pur' => 'code', 'chl' => $challenge, 'why' => $reason, 'dev' => $deviceId, 'lbl' => $label, 'iat' => $now, 'exp' => $now + 900], $this->secret, 'HS256');
+    }
+
     /** @return array<string, mixed> */
     public function verify(string $token): array
     {

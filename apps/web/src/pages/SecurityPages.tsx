@@ -109,6 +109,168 @@ export function ResetPage() {
   );
 }
 
+/** T073 : double vérification par SMS, pour qui n'a pas d'application d'authentification. */
+function SmsMfaPanel() {
+  const { t } = useT();
+  const [on, setOn] = useState(false);
+  const [step, setStep] = useState<{ challenge: string; phone: string } | null>(null);
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [off, setOff] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ mfa_sms: boolean }>('GET', '/auth/me').then((r) => setOn(r.mfa_sms));
+  }, []);
+  const fail = (e: unknown) =>
+    setMsg(
+      e instanceof ApiError && e.code === 'phone_required'
+        ? t('sec.smsNoPhone')
+        : e instanceof ApiError
+          ? t(`errors.${e.code}`)
+          : t('errors.server_error'),
+    );
+  return (
+    <section className="panel" aria-labelledby="sms-title">
+      <h2 id="sms-title">{t('sec.smsTitle')}</h2>
+      {on && !off && (
+        <>
+          <p>✓ {t('sec.smsOn')}</p>
+          <Button size="sm" variant="secondary" onClick={() => setOff(true)}>
+            {t('sec.smsDisable')}
+          </Button>
+        </>
+      )}
+      {on && off && (
+        <>
+          <Field
+            label={t('sec.passwordToDisable')}
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <Button
+            size="sm"
+            variant="danger"
+            onClick={async () => {
+              try {
+                await api('POST', '/auth/mfa/sms/disable', { password });
+                setOn(false);
+                setOff(false);
+                setPassword('');
+                setMsg(null);
+              } catch (e) {
+                fail(e);
+              }
+            }}
+          >
+            {t('sec.smsDisable')}
+          </Button>
+        </>
+      )}
+      {!on && !step && (
+        <Button
+          variant="secondary"
+          onClick={async () => {
+            try {
+              setStep(
+                await api<{ challenge: string; phone: string }>('POST', '/auth/mfa/sms/begin'),
+              );
+              setMsg(null);
+            } catch (e) {
+              fail(e);
+            }
+          }}
+        >
+          {t('sec.smsEnable')}
+        </Button>
+      )}
+      {!on && step && (
+        <>
+          <p className="muted">{t('sec.smsSent', { phone: step.phone })}</p>
+          <Field
+            label={t('login.codeSmsLabel')}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+          />
+          <Button
+            disabled={code.length !== 6}
+            onClick={async () => {
+              try {
+                await api('POST', '/auth/mfa/sms/confirm', { challenge: step.challenge, code });
+                setOn(true);
+                setStep(null);
+                setCode('');
+                setMsg(null);
+              } catch (e) {
+                fail(e);
+              }
+            }}
+          >
+            {t('mfa.confirm')}
+          </Button>
+        </>
+      )}
+      {msg && (
+        <div role="alert" className="notice">
+          {msg}
+        </div>
+      )}
+    </section>
+  );
+}
+
+interface TrustedDevice {
+  id: string;
+  label: string;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+/** T284 : appareils sur lesquels le code d'un nouvel appareil n'est plus demandé. */
+function TrustedDevicesPanel() {
+  const { t } = useT();
+  const [list, setList] = useState<TrustedDevice[]>([]);
+  const load = () =>
+    api<{ devices: TrustedDevice[] }>('GET', '/auth/devices')
+      .then((r) => setList(r.devices))
+      .catch(() => setList([]));
+  useEffect(() => {
+    void load();
+  }, []);
+  return (
+    <section className="panel" aria-labelledby="devices-title">
+      <h2 id="devices-title">{t('sec.devicesTitle')}</h2>
+      <p className="muted">{t('sec.devicesHint')}</p>
+      {list.length === 0 ? (
+        <p>{t('sec.devicesNone')}</p>
+      ) : (
+        <ul className="sessions">
+          {list.map((d) => (
+            <li key={d.id}>
+              <span>
+                {d.label} · {(d.last_used_at ?? d.created_at).slice(0, 16).replace('T', ' ')}
+              </span>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={async () => {
+                  await api('POST', `/auth/devices/${d.id}/revoke`);
+                  await load();
+                }}
+              >
+                {t('sec.deviceRemove')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 interface SessionRow {
   family_id: string;
   label: string | null;
@@ -238,6 +400,8 @@ export function SecurityPage() {
               {t('security.pinSave')}
             </Button>
           </section>
+          {!enabled && <SmsMfaPanel />}
+          <TrustedDevicesPanel />
           <section className="panel">
             <h2>{t('security.sessions')}</h2>
             <ul className="sessions">

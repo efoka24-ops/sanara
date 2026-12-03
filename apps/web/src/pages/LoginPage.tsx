@@ -12,7 +12,54 @@ interface Tokens {
   refresh: string;
   user: { mfa_setup_required?: boolean };
 }
-type LoginResult = Partial<Tokens> & { mfa_required?: boolean; mfa_token?: string };
+type LoginResult = Partial<Tokens> & {
+  mfa_required?: boolean;
+  mfa_token?: string;
+  code_required?: boolean;
+  code_token?: string;
+  reason?: 'new_device' | 'sms_2fa';
+  phone?: string | null;
+  email?: string | null;
+};
+interface CodeStep {
+  token: string;
+  reason: 'new_device' | 'sms_2fa';
+  phone: string | null;
+  email: string | null;
+}
+
+/** T284 : jetons des appareils de confiance, un par adresse e-mail. */
+const DEVICE_KEY = 'sanara.devices';
+const devices = (): Record<string, string> => {
+  try {
+    return JSON.parse(localStorage.getItem(DEVICE_KEY) ?? '{}') as Record<string, string>;
+  } catch {
+    return {};
+  }
+};
+const deviceLabel = () => {
+  const ua = navigator.userAgent;
+  if (ua.includes('Electron')) return 'Poste Sanara';
+  const os = /Android/.test(ua)
+    ? 'Android'
+    : /iPhone|iPad/.test(ua)
+      ? 'iPhone'
+      : /Windows/.test(ua)
+        ? 'Windows'
+        : /Mac/.test(ua)
+          ? 'Mac'
+          : 'Linux';
+  const browser = /Edg\//.test(ua)
+    ? 'Edge'
+    : /Chrome\//.test(ua)
+      ? 'Chrome'
+      : /Firefox\//.test(ua)
+        ? 'Firefox'
+        : /Safari\//.test(ua)
+          ? 'Safari'
+          : 'Navigateur';
+  return `${browser} · ${os}`;
+};
 interface Staff {
   id: string;
   name: string;
@@ -39,6 +86,9 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(false);
   const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [codeStep, setCodeStep] = useState<CodeStep | null>(null);
+  const [trust, setTrust] = useState(true);
+  const [wait, setWait] = useState(0);
   const [code, setCode] = useState('');
   const [staff, setStaff] = useState<Staff[] | null>(null);
   const [who, setWho] = useState('');
@@ -54,6 +104,13 @@ export function LoginPage() {
   useEffect(() => {
     if (activation) setMode('email');
   }, [activation]);
+
+  // Renvoi du code possible après 60 s.
+  useEffect(() => {
+    if (wait <= 0) return;
+    const id = setTimeout(() => setWait(wait - 1), 1000);
+    return () => clearTimeout(id);
+  }, [wait]);
 
   useEffect(() => {
     if (mode !== 'pin' || !stationToken) return;
@@ -77,7 +134,13 @@ export function LoginPage() {
     };
   }, [mode, stationToken, t]);
 
-  async function finish(r: Tokens) {
+  async function finish(r: Tokens & { device_token?: string }) {
+    if (r.device_token) {
+      localStorage.setItem(
+        DEVICE_KEY,
+        JSON.stringify({ ...devices(), [email.trim().toLowerCase()]: r.device_token }),
+      );
+    }
     setTokens(r.access, r.refresh);
     const me = await api<{
       role: Role;
@@ -113,16 +176,34 @@ export function LoginPage() {
             pin,
           }),
         );
+      } else if (codeStep) {
+        await finish(
+          await api<Tokens>('POST', '/auth/code/verify', {
+            code_token: codeStep.token,
+            code,
+            trust: codeStep.reason === 'new_device' && trust,
+          }),
+        );
       } else if (mfaToken) {
         await finish(await api<Tokens>('POST', '/auth/mfa/verify', { mfa_token: mfaToken, code }));
       } else {
         const r = await api<LoginResult>('POST', '/auth/login', {
           email,
           password,
-          device_label: navigator.userAgent.includes('Electron') ? 'Poste Sanara' : 'Navigateur',
+          device_label: deviceLabel(),
+          device_token: devices()[email.trim().toLowerCase()],
         });
         if (r.mfa_required && r.mfa_token) setMfaToken(r.mfa_token);
-        else await finish(r as Tokens);
+        else if (r.code_required && r.code_token && r.reason) {
+          setCodeStep({
+            token: r.code_token,
+            reason: r.reason,
+            phone: r.phone ?? null,
+            email: r.email ?? null,
+          });
+          setCode('');
+          setWait(60);
+        } else await finish(r as Tokens);
       }
     } catch (err) {
       setError(err instanceof ApiError ? t(`errors.${err.code}`) : t('errors.server_error'));
@@ -132,6 +213,19 @@ export function LoginPage() {
     }
   }
 
+  async function resend() {
+    if (!codeStep) return;
+    setError(null);
+    try {
+      const r = await api<LoginResult>('POST', '/auth/code/resend', { code_token: codeStep.token });
+      if (r.code_token) setCodeStep({ ...codeStep, token: r.code_token });
+      setWait(60);
+    } catch (err) {
+      setError(err instanceof ApiError ? t(`errors.${err.code}`) : t('errors.server_error'));
+    }
+  }
+
+  const second = mfaToken !== null || codeStep !== null;
   const choose = (m: 'email' | 'pin') => {
     setMode(m);
     setError(null);
@@ -145,8 +239,14 @@ export function LoginPage() {
         lead={t('home.lead')}
       />
       <form className="card-form" onSubmit={submit}>
-        <h1>{mfaToken ? t('mfa.title') : t(activation ? 'desk.activate' : 'login.title')}</h1>
-        {!mfaToken && !activation && (
+        <h1>
+          {codeStep
+            ? t('login.codeTitle')
+            : mfaToken
+              ? t('mfa.title')
+              : t(activation ? 'desk.activate' : 'login.title')}
+        </h1>
+        {!second && !activation && (
           <div className="seg" role="tablist" aria-label={t('login.title')}>
             {(['email', 'pin'] as const).map((m) => (
               <button
@@ -162,8 +262,8 @@ export function LoginPage() {
             ))}
           </div>
         )}
-        {activation && !mfaToken && <p className="muted">{t('desk.activateHint')}</p>}
-        {mode === 'email' && !mfaToken && (
+        {activation && !second && <p className="muted">{t('desk.activateHint')}</p>}
+        {mode === 'email' && !second && (
           <>
             <Field
               label={t('auth.email')}
@@ -234,6 +334,40 @@ export function LoginPage() {
             />
           </>
         )}
+        {codeStep && (
+          <>
+            <p className="muted">
+              {codeStep.reason === 'sms_2fa'
+                ? t('login.codeSms', { phone: codeStep.phone ?? '' })
+                : codeStep.phone
+                  ? t('login.codeBoth', { phone: codeStep.phone, email: codeStep.email ?? '' })
+                  : t('login.codeEmail', { email: codeStep.email ?? '' })}
+            </p>
+            <Field
+              label={t(codeStep.reason === 'sms_2fa' ? 'login.codeSmsLabel' : 'activate.code')}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
+              maxLength={6}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              required
+            />
+            {codeStep.reason === 'new_device' && (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={trust}
+                  onChange={(e) => setTrust(e.target.checked)}
+                />
+                {t('login.trust')}
+              </label>
+            )}
+            <button type="button" className="linklike" disabled={wait > 0} onClick={resend}>
+              {wait > 0 ? t('login.resendIn', { s: wait }) : t('login.resend')}
+            </button>
+          </>
+        )}
         {mfaToken && (
           <Field
             label={t('mfa.code')}
@@ -252,10 +386,10 @@ export function LoginPage() {
         )}
         {(mode === 'email' || (stationToken && staff !== null && staff.length > 0)) && (
           <Button type="submit" block disabled={busy}>
-            {mfaToken ? t('mfa.verify') : t('login.submit')}
+            {second ? t('mfa.verify') : t('login.submit')}
           </Button>
         )}
-        {!mfaToken && (
+        {!second && (
           <p className="muted">
             {mode === 'email' && (
               <>

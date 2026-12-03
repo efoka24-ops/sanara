@@ -60,8 +60,18 @@ final class Routes
         $app->post('/auth/login', function (Request $req, Response $res) use ($s, $json, $limit, $body) {
             $limit($req, 'login', $s->config->env === 'testing' ? 1000 : 10, 60);
             $b = $body($req);
-            $r = $s->auth->login((string) ($b['email'] ?? ''), (string) ($b['password'] ?? ''), $b['device_id'] ?? null, $b['device_label'] ?? null);
+            $r = $s->auth->login((string) ($b['email'] ?? ''), (string) ($b['password'] ?? ''), $b['device_id'] ?? null, $b['device_label'] ?? null, isset($b['device_token']) ? (string) $b['device_token'] : null);
             return $json($res, $r);
+        });
+        // T284, T073 : code reçu par SMS ou par e-mail après le mot de passe.
+        $app->post('/auth/code/verify', function (Request $req, Response $res) use ($s, $json, $limit, $body) {
+            $limit($req, 'code', $s->config->env === 'testing' ? 1000 : 10, 60);
+            $b = $body($req);
+            return $json($res, $s->auth->completeCode((string) ($b['code_token'] ?? ''), (string) ($b['code'] ?? ''), !empty($b['trust'])));
+        });
+        $app->post('/auth/code/resend', function (Request $req, Response $res) use ($s, $json, $limit, $body) {
+            $limit($req, 'code-resend', $s->config->env === 'testing' ? 1000 : 5, 900);
+            return $json($res, $s->auth->resendCode((string) ($body($req)['code_token'] ?? '')));
         });
         $app->post('/auth/refresh', function (Request $req, Response $res) use ($s, $json, $limit, $body) {
             $limit($req, 'refresh', 30, 60);
@@ -76,7 +86,7 @@ final class Routes
             $setup = $req->getAttribute('scope') === 'setup';
             return $json($res, [
                 'id' => $id, 'role' => $req->getAttribute('role'), 'tenant_id' => $req->getAttribute('tenantId'),
-                'permissions' => $setup ? [] : $s->authz->permissionsFor($id), 'mfa_setup_required' => $setup, 'mfa_enabled' => $s->mfa->isEnabled($id),
+                'permissions' => $setup ? [] : $s->authz->permissionsFor($id), 'mfa_setup_required' => $setup, 'mfa_enabled' => $s->mfa->isEnabled($id), 'mfa_sms' => $s->smsMfa->isEnabled($id),
             ]);
         })->add(new AuthMiddleware($s->jwt, $s->tenant, true));
 
@@ -123,6 +133,27 @@ final class Routes
             });
             $g->post('/sessions/revoke-all', function (Request $q, Response $r) use ($s) {
                 $s->sessions->revokeAll((string) $q->getAttribute('userId'));
+                $s->trustedDevices->revokeAll((string) $q->getAttribute('userId'));
+                return $r->withStatus(204);
+            });
+            // T284 : appareils de confiance.
+            $g->get('/devices', fn (Request $q, Response $r) => $json($r, ['devices' => $s->trustedDevices->list((string) $q->getAttribute('userId'))]));
+            $g->post('/devices/{id}/revoke', function (Request $q, Response $r, array $a) use ($s) {
+                $s->trustedDevices->revoke((string) $q->getAttribute('userId'), $a['id']);
+                return $r->withStatus(204);
+            });
+            // T073 : double vérification par SMS.
+            $g->post('/mfa/sms/begin', function (Request $q, Response $r) use ($s, $json, $limit) {
+                $limit($q, 'mfa-sms', 5, 900);
+                return $json($r, $s->smsMfa->begin((string) $q->getAttribute('userId')));
+            });
+            $g->post('/mfa/sms/confirm', function (Request $q, Response $r) use ($s, $body) {
+                $b = $body($q);
+                $s->smsMfa->confirm((string) $q->getAttribute('userId'), (string) ($b['challenge'] ?? ''), (string) ($b['code'] ?? ''));
+                return $r->withStatus(204);
+            });
+            $g->post('/mfa/sms/disable', function (Request $q, Response $r) use ($s, $body) {
+                $s->smsMfa->disable((string) $q->getAttribute('userId'), (string) ($body($q)['password'] ?? ''));
                 return $r->withStatus(204);
             });
             $g->put('/pin', function (Request $q, Response $r) use ($s, $body) {

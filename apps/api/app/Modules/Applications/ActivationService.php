@@ -50,11 +50,10 @@ final class ActivationService
         }
         [$challenge, $user] = $this->sendCode($t);
         $this->db->execute('UPDATE activation_tokens SET pending_hash = ?, otp_id = ? WHERE id = ?', [$this->hasher->hash($password), $challenge, $t['id']]);
-        $digits = (string) preg_replace('/\D/', '', (string) ($user['phone'] ?? ''));
         return [
             'code_required' => true,
-            'phone' => $digits === '' ? null : "+237\u{a0}••\u{a0}••\u{a0}••\u{a0}" . substr($digits, -2),
-            'email' => self::maskEmail((string) $user['email']),
+            'phone' => \Sanara\Common\Mask::phone($user['phone'] ?? null),
+            'email' => \Sanara\Common\Mask::email((string) $user['email']),
         ];
     }
 
@@ -83,12 +82,6 @@ final class ActivationService
                 : new ApiException('sms_unavailable', 503);
         }
         return [$challenge, $user];
-    }
-
-    private static function maskEmail(string $email): string
-    {
-        [$name, $domain] = array_pad(explode('@', $email, 2), 2, '');
-        return mb_substr($name, 0, 1) . '•••@' . $domain;
     }
 
     /** Seconde étape : le code reçu par SMS ou par e-mail active le compte avec le mot de passe choisi. */
