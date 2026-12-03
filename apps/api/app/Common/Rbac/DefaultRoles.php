@@ -34,13 +34,14 @@ final class DefaultRoles
         'customers.write' => 'Gérer les comptes clients et leurs plafonds',
         'customers.collect' => 'Encaisser les dettes des clients',
         'finance.read' => 'Consulter la finance',
+        'finance.write' => 'Saisir les dépenses et clôturer les périodes',
         'reports.read' => 'Consulter les rapports',
     ];
 
     private const TENANT_ALL = [
         'audit.read', 'team.manage', 'settings.write', 'assistant.configure', 'requests.process', 'products.read', 'products.write',
         'stock.read', 'stock.write', 'purchases.write', 'sales.create', 'sales.discount', 'sales.discount_override', 'sales.cancel', 'pickup.validate',
-        'stock.destroy', 'inventory.validate', 'cash.close', 'patients.read', 'patients.write', 'narcotics.dispense', 'finance.read', 'reports.read',
+        'stock.destroy', 'inventory.validate', 'cash.close', 'patients.read', 'patients.write', 'narcotics.dispense', 'finance.read', 'finance.write', 'reports.read',
         'customers.read', 'customers.write', 'customers.collect',
     ];
 
@@ -58,7 +59,7 @@ final class DefaultRoles
             'storekeeper' => ['name' => 'Magasinier', 'scope' => 'tenant', 'permissions' => ['products.read', 'stock.read', 'stock.write', 'purchases.write']],
             'preparateur' => ['name' => 'Préparateur', 'scope' => 'tenant', 'permissions' => ['products.read', 'stock.read', 'sales.create', 'sales.discount', 'pickup.validate', 'customers.read', 'customers.collect']],
             'cashier' => ['name' => 'Caissier', 'scope' => 'tenant', 'permissions' => ['products.read', 'sales.create', 'sales.discount', 'pickup.validate', 'customers.read', 'customers.collect']],
-            'accountant' => ['name' => 'Comptable', 'scope' => 'tenant', 'permissions' => ['finance.read', 'reports.read', 'cash.close', 'customers.read', 'customers.write', 'customers.collect']],
+            'accountant' => ['name' => 'Comptable', 'scope' => 'tenant', 'permissions' => ['finance.read', 'finance.write', 'reports.read', 'cash.close', 'customers.read', 'customers.write', 'customers.collect']],
         ];
     }
 }

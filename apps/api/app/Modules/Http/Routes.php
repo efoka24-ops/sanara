@@ -594,6 +594,38 @@ final class Routes
                 }
                 return $json($r, ['items' => $s->patientRecords->register($from, $to)]);
             })->add($perm('narcotics.dispense'));
+            // --- Finances et export comptable (US31) ---
+            $range = static function (Request $q): array {
+                $p = $q->getQueryParams();
+                $today = (new \DateTimeImmutable('now', new \DateTimeZone('Africa/Douala')))->format('Y-m-d');
+                return [(string) ($p['from'] ?? substr($today, 0, 8) . '01'), (string) ($p['to'] ?? $today)];
+            };
+            $g->get('/finance/expenses', fn (Request $q, Response $r) => $json($r, ['items' => $s->finance->expenses(...$range($q))]))->add($perm('finance.read'));
+            $g->post('/finance/expenses', fn (Request $q, Response $r) => $json($r, ['id' => $s->finance->addExpense($body($q), $actor($q))], 201))->add($perm('finance.write'));
+            $g->post('/finance/expenses/{id}/cancel', function (Request $q, Response $r, array $a) use ($s, $actor) {
+                $s->finance->cancelExpense($a['id'], $actor($q));
+                return $r->withStatus(204);
+            })->add($perm('finance.write'));
+            $g->get('/finance/summary', function (Request $q, Response $r) use ($s, $json, $range) {
+                [$from, $to] = $range($q);
+                return $json($r, ['vat' => $s->finance->vat($from, $to), 'journals' => $s->finance->journals($from, $to), 'locks' => $s->finance->locks(), 'plan' => $s->finance->plan()]);
+            })->add($perm('finance.read'));
+            $g->get('/finance/entries', function (Request $q, Response $r) use ($s, $json, $range) {
+                [$from, $to] = $range($q);
+                if (($q->getQueryParams()['format'] ?? '') === 'csv') {
+                    $r->getBody()->write($s->finance->entriesCsv($from, $to));
+                    return $r->withHeader('Content-Type', 'text/csv; charset=utf-8')->withHeader('Content-Disposition', "attachment; filename=\"ecritures-$from-$to.csv\"");
+                }
+                return $json($r, ['items' => $s->finance->entries($from, $to)]);
+            })->add($perm('finance.read'));
+            $g->post('/finance/locks', function (Request $q, Response $r) use ($s, $body, $actor) {
+                $s->finance->lock((string) ($body($q)['period'] ?? ''), $actor($q));
+                return $r->withStatus(204);
+            })->add($perm('finance.write'));
+            $g->put('/finance/plan', function (Request $q, Response $r) use ($s, $body, $actor) {
+                $s->finance->setPlan((array) ($body($q)['accounts'] ?? []), $actor($q));
+                return $r->withStatus(204);
+            })->add($perm('finance.write'));
             // --- Rapports (US30, C5) : un caissier ne voit que ses ventes ---
             $g->get('/reports/sales', function (Request $q, Response $r) use ($s, $json, $actor, $tenantId) {
                 $user = $actor($q);

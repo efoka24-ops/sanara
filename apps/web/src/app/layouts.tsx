@@ -17,6 +17,7 @@ const PHARMACY_MENU: Array<{ to: string; key: string; permission?: string }> = [
   { to: '/app/stock', key: 'nav.stock', permission: 'stock.read' },
   { to: '/app/achats', key: 'nav.purchases', permission: 'purchases.write' },
   { to: '/app/rapports', key: 'nav.reports', permission: 'reports.read' },
+  { to: '/app/finances', key: 'nav.finance', permission: 'finance.read' },
   { to: '/app/clients', key: 'nav.customers', permission: 'customers.read' },
   { to: '/app/patients', key: 'nav.patients', permission: 'patients.read' },
   { to: '/app/synchronisation', key: 'nav.sync', permission: 'stock.read' },

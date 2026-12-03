@@ -435,11 +435,11 @@ MVP 1 : US1→US8, US10→US12, US27, US28 · MVP 2 : US18, US19, US21→US24, U
 
 ## Phase 31 : V2 - US31 Dépenses, finances, export comptable (P2)
 
-- [ ] T246 [P] [US31] Modèles `Expense`, `LedgerEntry`, `PeriodLock`
-- [ ] T247 **[TDD]** [US31] Tests : verrouillage de période, TVA collectée/déductible, export au plan comptable configuré
-- [ ] T248 [US31] Dépenses, journaux de caisse/banque, TVA
-- [ ] T249 [US31] Clôtures mensuelles/annuelles verrouillées
-- [ ] T250 [US31] Export comptable (format OHADA) paramétrable
+- [x] T246 [P] [US31] Modèles `Expense`, `LedgerEntry`, `PeriodLock` (dépenses et clôtures de période (migration 0029) ; écritures calculées depuis les pièces (ventes, dépenses, factures et règlements fournisseurs), donc toujours concordantes)
+- [x] T247 **[TDD]** [US31] Tests : verrouillage de période, TVA collectée/déductible, export au plan comptable configuré (tests FinanceHttpTest : période verrouillée, TVA collectée/déductible, écritures équilibrées, export au plan configuré)
+- [x] T248 [US31] Dépenses, journaux de caisse/banque, TVA (écran Finances : dépenses par catégorie et mode de paiement, TVA à reverser ou crédit, journaux caisse, banque et Mobile Money)
+- [x] T249 [US31] Clôtures mensuelles/annuelles verrouillées (clôtures mensuelles (AAAA-MM) et annuelles (AAAA) d’une période terminée ; plus aucune dépense n’y entre ni ne s’y annule)
+- [x] T250 [US31] Export comptable (format OHADA) paramétrable (export CSV des écritures (journal, date, compte, libellé, débit, crédit, pièce) au plan SYSCOHADA, chaque compte paramétrable)
 
 ## Phase 32 : V2 - US32 Pharmacies et abonnements (P2)
 
