@@ -69,10 +69,17 @@ test('US10 : ajout d’un article scanné en moins de 200 ms sur un catalogue de
   const median = [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)]!;
   console.log(`ajout d'un article : ${times.join(', ')} ms (médiane ${median} ms)`);
   expect(median).toBeLessThan(BUDGET_MS);
+});
 
-  // La caisse est rendue dans son état initial pour les scénarios suivants.
+// La caisse est rendue dans son état initial, même si la mesure échoue : sinon les scénarios suivants
+// trouvent une caisse déjà ouverte.
+test.afterEach(async ({ request }) => {
   const cashier = await apiAs(request, 'cashier@demo.test');
   const { session } = await cashier<{ session: { id: string } | null }>('GET', '/app/cash/current');
-  if (session) await cashier('POST', `/app/cash/sessions/${session.id}/close`, { counts: [] });
+  if (session)
+    await cashier('POST', `/app/cash/sessions/${session.id}/close`, {
+      counts: [],
+      reason: 'Fin du test de vitesse',
+    });
   expect((await cashier<{ session: unknown }>('GET', '/app/cash/current')).session).toBeNull();
 });
