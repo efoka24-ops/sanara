@@ -240,7 +240,11 @@ final class ProcessingService
         });
         // T183 : la pharmacie prévient le patient que sa commande est prête, avec le code de retrait.
         if ($r['phone'] !== '' && is_string($r['pickup_code'])) {
-            $this->sms->send((string) $r['phone'], $this->texts?->render('sms_ready', ['code' => (string) $r['pickup_code']], (string) $r['locale']) ?? "Sanara : votre commande est prete. Code de retrait {$r['pickup_code']}.");
+            try {
+                $this->sms->send((string) $r['phone'], $this->texts?->render('sms_ready', ['code' => (string) $r['pickup_code']], (string) $r['locale']) ?? "Sanara : votre commande est prete. Code de retrait {$r['pickup_code']}.");
+            } catch (\Throwable $e) {
+                \Sanara\Common\Logging\Log::write('error', 'SMS commande prête : ' . $e->getMessage(), ['request' => $id]);
+            }
         }
     }
 

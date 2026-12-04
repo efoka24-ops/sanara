@@ -218,7 +218,12 @@ final class PatientService
         // T182 : confirmation du code de retrait par SMS, au cas où le patient perdrait la page de suivi.
         if (is_string($after['phone'] ?? null) && $after['phone'] !== '' && is_string($after['pickup_code'] ?? null)) {
             $hours = (int) round((strtotime((string) $after['pickup_expires_at']) - strtotime($this->clock->stamp())) / 3600);
-            $this->sms->send((string) $after['phone'], $this->texts?->render('sms_pickup_code', ['code' => (string) $after['pickup_code'], 'heures' => (string) max(1, $hours)], (string) ($after['locale'] ?? 'fr')) ?? "Sanara : votre code de retrait est {$after['pickup_code']}.");
+            // Le devis est déjà validé : un SMS perdu ne doit pas le faire échouer (le code reste sur la page de suivi).
+            try {
+                $this->sms->send((string) $after['phone'], $this->texts?->render('sms_pickup_code', ['code' => (string) $after['pickup_code'], 'heures' => (string) max(1, $hours)], (string) ($after['locale'] ?? 'fr')) ?? "Sanara : votre code de retrait est {$after['pickup_code']}.");
+            } catch (\Throwable $e) {
+                \Sanara\Common\Logging\Log::write('error', 'SMS du code de retrait : ' . $e->getMessage(), ['request' => $id]);
+            }
         }
         return $this->view($code);
     }
