@@ -1200,6 +1200,7 @@
   "st.kind.adjustment": "Adjustment",
   "st.kind.destruction": "Breakage · destruction",
   "st.kind.reversal": "Reversal",
+  "st.kind.release": "Release",
   "st.kind.destroy": "Breakage · destruction",
   "common.edit": "Edit",
   "pur.title": "Purchases",

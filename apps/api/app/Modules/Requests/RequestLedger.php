@@ -69,8 +69,32 @@ final class RequestLedger
                 // Le statut lu est exigé : une décision arrivée entre-temps l'emporte.
                 if ($this->tdb->update('patient_requests', ['status' => 'expired', 'pickup_code' => null, 'updated_at' => $now], ['id' => $id, 'status' => $status]) === 1) {
                     $this->event((string) $id, 'expired');
+                    $this->traceRelease((string) $id, $now);
                 }
             });
+        }
+    }
+
+    /**
+     * T298 : mouvement « Libération » tracé dans le journal de stock pour chaque ligne réservée d'un
+     * devis ou d'une mise de côté expirés. Quantité 0 : le disponible dépend seulement de
+     * `reserved()` (demandes encore ouvertes), rien n'a jamais été déduit du stock physique ici.
+     */
+    private function traceRelease(string $requestId, string $now): void
+    {
+        $quote = $this->tdb->select('quotes', ['request_id' => $requestId], null, 1)[0] ?? null;
+        if ($quote === null) {
+            return;
+        }
+        foreach ($this->tdb->select('quote_lines', ['quote_id' => $quote['id']]) as $l) {
+            if ($l['product_id'] === null || (int) $l['available'] !== 1) {
+                continue;
+            }
+            $this->tdb->insert('stock_movements', [
+                'id' => Ulid::generate(), 'product_id' => $l['product_id'], 'lot_id' => null, 'qty' => 0, 'kind' => 'release',
+                'ref_type' => 'patient_request', 'ref_id' => $requestId, 'reversal_of' => null,
+                'reason' => sprintf('Réservation libérée (%d non retiré)', (int) $l['quantity']), 'user_id' => null, 'created_at' => $now,
+            ]);
         }
     }
 

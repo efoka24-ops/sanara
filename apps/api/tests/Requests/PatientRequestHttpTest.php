@@ -381,6 +381,29 @@ final class PatientRequestHttpTest extends TestCase
         $this->assertSame([], $this->call('GET', '/app/assistant/lexicon', null, 'pharmacist')[1]['links'], 'produit retiré : lien oublié');
     }
 
+    public function testT298ReservedStockIsReleasedWithATracedMovementAfter24Hours(): void
+    {
+        $p = $this->product('Doliprane 1000', 1200, 10);
+        [$code, $id] = $this->quoted([['product_id' => $p, 'quantity' => 3, 'read_text' => 'Doliprane']]);
+        $this->assertSame('quoted', $this->follow($code)['status']);
+
+        // 23 h après : encore valide.
+        $this->clock->advance('+23 hours');
+        unset($this->tokens['pharmacist']); // le jeton émis avant l'avance d'horloge serait expiré (exp 15 min).
+        $this->assertSame('quoted', $this->call('GET', "/app/requests/$id", null, 'pharmacist')[1]['status']);
+        $this->assertSame([], $this->db->all("SELECT id FROM stock_movements WHERE kind = 'release' AND ref_id = ?", [$id]), 'pas encore libéré');
+
+        // 25 h après l'envoi du devis (24 h de validité) : expiré, et la réservation libérée.
+        $this->clock->advance('+2 hours');
+        unset($this->tokens['pharmacist']);
+        $this->assertSame('expired', $this->call('GET', "/app/requests/$id", null, 'pharmacist')[1]['status']);
+        $released = $this->db->all("SELECT product_id, qty, ref_type, ref_id, reason FROM stock_movements WHERE kind = 'release' AND ref_id = ?", [$id]);
+        $this->assertCount(1, $released, 'un mouvement « Libération » tracé par ligne réservée');
+        $this->assertSame([$p, 0, 'patient_request', $id], [$released[0]['product_id'], (int) $released[0]['qty'], $released[0]['ref_type'], $released[0]['ref_id']], 'quantité 0 : purement informatif, le disponible ne dépend que de reserved()');
+        $this->assertStringContainsString('3', (string) $released[0]['reason']);
+        $this->assertSame('expired', $this->follow($code)['status']);
+    }
+
     public function testThePatientMayArrangeTheirOwnDelivery(): void
     {
         $this->assertSame(422, $this->send(['mode' => 'drone'])[0]);
