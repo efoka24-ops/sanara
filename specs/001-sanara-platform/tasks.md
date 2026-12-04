@@ -286,7 +286,7 @@ MVP 1 : US1→US8, US10→US12, US27, US28 · MVP 2 : US18, US19, US21→US24, U
 ## Phase 17 : US19 - Fiche pharmacie, gardes, itinéraire (P1) 🎯 MVP 2
 
 - [x] T154 [P] [US19] Modèles `DutySchedule`, `PharmacyService`, `PharmacyPhoto` (`apps/api/prisma/schema.prisma`) (gardes, services, assurances (0015) et photos de la pharmacie (0019, trois au plus))
-- [ ] T155 **[TDD]** [US19] Tests : statut ouvert/fermé selon fuseau et jours fériés, calcul de garde (`packages/shared/src/hours/hours.spec.ts`) (ouvert ou fermé selon le fuseau et calcul des gardes testés (OpeningStatusTest, StorefrontHttpTest) ; restent les jours fériés)
+- [x] T155 **[TDD]** [US19] Tests : statut ouvert/fermé selon fuseau et jours fériés, calcul de garde (`packages/shared/src/hours/hours.spec.ts`) (OpeningStatusTest : fuseau Africa/Douala, jours feries fixes du pays (country_configs public_holidays) ; gardes deja testees)
 - [ ] T156 [US19] Gestion des horaires, jours fériés et gardes côté officine (`apps/web/src/app/(pharmacy)/vitrine/`) (écran « Ma vitrine » : adresse, point GPS, services, assurances, horaires, gardes ; restent les jours fériés)
 - [x] T157 [US19] Page publique de la pharmacie (adresse, téléphone, horaires, services, assurances, photos) (`apps/web/src/app/(public)/pharmacie/[slug]/page.tsx`) (fiche /pharmacies/:id : adresse, contact, horaires, services, assurances, gardes, photos, carte, pharmacien en ligne)
 - [x] T158 [US19] Page « pharmacies de garde » par zone et date (`apps/web/src/app/(public)/gardes/`) (page /gardes par ville et période : ce soir, cette semaine, ce week-end (maquette P9))

@@ -44,6 +44,13 @@ final class Seeder
             'authority' => 'Ordre National des Pharmaciens du Cameroun',
             'required_documents' => ['Agrément de l’officine', 'Diplôme de pharmacien', 'Carte de l’Ordre', 'Pièce d’identité'],
             'retention_years' => 10,
+            // T155 : fêtes légales à date fixe ; les fêtes mobiles (Vendredi saint, Ascension, fêtes musulmanes)
+            // sont ajoutées chaque année par le super admin.
+            'public_holidays' => [
+                ['month' => 1, 'day' => 1, 'name' => 'Jour de l’An'], ['month' => 2, 'day' => 11, 'name' => 'Fête de la Jeunesse'],
+                ['month' => 5, 'day' => 1, 'name' => 'Fête du Travail'], ['month' => 5, 'day' => 20, 'name' => 'Fête nationale'],
+                ['month' => 8, 'day' => 15, 'name' => 'Assomption'], ['month' => 12, 'day' => 25, 'name' => 'Noël'],
+            ],
         ];
         foreach ($cfg as $k => $v) {
             if ($db->one('SELECT id FROM country_configs WHERE country_code = ? AND config_key = ?', ['CM', $k]) === null) {

@@ -11,6 +11,7 @@ use Sanara\Common\Tenancy\TenantContext;
 use Sanara\Common\Tenancy\TenantDb;
 use Sanara\Common\Ulid;
 use Sanara\Modules\Applications\DutyCalendar;
+use Sanara\Modules\Applications\HolidayCalendar;
 use Sanara\Modules\Applications\OpeningStatus;
 use Sanara\Modules\Notifications\Sms\SmsProvider;
 
@@ -164,7 +165,7 @@ final class EscalationService
     private function reachable(): bool
     {
         $p = $this->db->one(
-            'SELECT p.hours, p.duties, c.timezone FROM public_pharmacies p LEFT JOIN countries c ON c.code = p.country_code WHERE p.tenant_id = ?',
+            'SELECT p.hours, p.duties, p.country_code, c.timezone FROM public_pharmacies p LEFT JOIN countries c ON c.code = p.country_code WHERE p.tenant_id = ?',
             [$this->ctx->require()],
         );
         if ($p === null || $p['hours'] === null) {
@@ -172,7 +173,8 @@ final class EscalationService
         }
         $zone = (string) ($p['timezone'] ?? 'Africa/Douala');
         $now = $this->clock->now();
-        $open = OpeningStatus::at(json_decode((string) $p['hours'], true), $now, $zone)['open'];
+        $holidays = HolidayCalendar::forCountry($this->db, (string) $p['country_code']);
+        $open = OpeningStatus::at(json_decode((string) $p['hours'], true), $now, $zone, $holidays)['open'];
         $duty = DutyCalendar::next(json_decode((string) $p['duties'], true) ?? [], $now, $zone);
         return $open === true || ($duty['now'] ?? false);
     }

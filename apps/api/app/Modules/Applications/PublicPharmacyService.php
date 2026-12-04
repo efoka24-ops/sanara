@@ -19,9 +19,17 @@ final class PublicPharmacyService
 {
     private const PLACES = ['country' => 'country_code', 'region' => 'region', 'department' => 'department', 'city' => 'city', 'district' => 'district'];
     private const FALLBACK_ZONE = 'Africa/Douala';
+    /** @var array<string, list<array{month: int, day: int}>> */
+    private array $holidaysCache = [];
 
     public function __construct(private readonly Db $db, private readonly Clock $clock, private readonly ?\Sanara\Common\Storage\EncryptedStorage $storage = null)
     {
+    }
+
+    /** @return list<array{month: int, day: int}> */
+    private function holidays(string $countryCode): array
+    {
+        return $this->holidaysCache[$countryCode] ??= HolidayCalendar::forCountry($this->db, $countryCode);
     }
 
     /**
@@ -162,7 +170,7 @@ final class PublicPharmacyService
         $zone = (string) ($r['timezone'] ?? self::FALLBACK_ZONE);
         $now = $this->clock->now();
         $periods = json_decode((string) $r['duties'], true) ?? [];
-        $status = OpeningStatus::at($r['hours'] === null ? null : json_decode((string) $r['hours'], true), $now, $zone);
+        $status = OpeningStatus::at($r['hours'] === null ? null : json_decode((string) $r['hours'], true), $now, $zone, $this->holidays((string) $r['country_code']));
         $duty = DutyCalendar::next($periods, $now, $zone, $period === '' ? null : DutyCalendar::window($period, $now, $zone));
         $tonight = DutyCalendar::next($periods, $now, $zone, DutyCalendar::window('tonight', $now, $zone));
         $current = DutyCalendar::next($periods, $now, $zone);
