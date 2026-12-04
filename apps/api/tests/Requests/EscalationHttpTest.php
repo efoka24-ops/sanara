@@ -14,24 +14,11 @@ use Sanara\Common\Persistence\UserRepository;
 use Sanara\Common\Storage\EncryptedStorage;
 use Sanara\Common\Ulid;
 use Sanara\Modules\Http\Services;
-use Sanara\Modules\Notifications\Sms\SmsProvider;
+use Sanara\Tests\Support\RecordedSms;
 use Sanara\Tests\Support\TestDb;
 use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
-
-/** Garde les SMS au lieu de les envoyer. */
-final class RecordedSms implements SmsProvider
-{
-    /** @var list<array{0: string, 1: string}> */
-    public array $sent = [];
-
-    public function send(string $phone, string $message): string
-    {
-        $this->sent[] = [$phone, $message];
-        return 'test-' . count($this->sent);
-    }
-}
 
 /**
  * US24 (T186 à T193, T296) : présence des pharmaciens, messages adaptés au patient et chaîne d'escalade

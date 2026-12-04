@@ -14,6 +14,7 @@ use Sanara\Common\Persistence\UserRepository;
 use Sanara\Common\Storage\EncryptedStorage;
 use Sanara\Common\Ulid;
 use Sanara\Modules\Http\Services;
+use Sanara\Tests\Support\RecordedSms;
 use Sanara\Tests\Support\TestDb;
 use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -31,6 +32,7 @@ final class PatientRequestHttpTest extends TestCase
     private Db $db;
     private Clock $clock;
     private Services $s;
+    private RecordedSms $sms;
     private string $dir;
     private string $pharmacy;
     /** @var array<string, string> */
@@ -52,7 +54,8 @@ final class PatientRequestHttpTest extends TestCase
             $this->db->insert('tenants', ['id' => $t, 'country_code' => 'CM', 'name' => "Pharmacie $t", 'slug' => strtolower($t), 'status' => 'active', 'phone' => '+237600000001', 'public_visible' => 1, 'currency' => 'XAF', 'autonomy_level' => 1, 'license_number' => "AG-$t", 'created_at' => '2026-01-01 00:00:00.000', 'updated_at' => '2026-01-01 00:00:00.000']);
         }
         $this->dir = sys_get_temp_dir() . '/sa-' . bin2hex(random_bytes(4));
-        $this->s = new Services($this->db, $this->clock, Config::fromEnv(['APP_ENV' => 'testing', 'JWT_SECRET' => 'test-secret-with-at-least-32-characters!!']), new EncryptedStorage($this->dir, random_bytes(32), 'url-secret-0123456789-0123456789-xx'));
+        $this->sms = new RecordedSms();
+        $this->s = new Services($this->db, $this->clock, Config::fromEnv(['APP_ENV' => 'testing', 'JWT_SECRET' => 'test-secret-with-at-least-32-characters!!']), new EncryptedStorage($this->dir, random_bytes(32), 'url-secret-0123456789-0123456789-xx'), $this->sms);
         $this->app = Bootstrap::createApp(sys_get_temp_dir(), $this->s);
         $this->s->publicProjection->refreshAll();
         $this->pharmacy = (string) $this->db->one('SELECT id FROM public_pharmacies WHERE tenant_id = ?', ['T1'])['id'];
