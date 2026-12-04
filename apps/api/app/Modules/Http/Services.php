@@ -172,9 +172,9 @@ final class Services
         $this->presence = new \Sanara\Modules\Requests\PresenceService($db, $tdb, $this->tenant, $clock);
         $this->dashboard = new \Sanara\Modules\Tenants\DashboardService($db, $tdb, $this->tenant, $clock, $this->authz, $this->cash, $this->stock, $this->presence);
         $this->escalation = new \Sanara\Modules\Requests\EscalationService($db, $tdb, $this->tenant, $clock, $this->jobs, $this->sms, $ledger, $this->smsTexts);
-        $this->requests = new \Sanara\Modules\Requests\ProcessingService($db, $tdb, $clock, $this->storage, $this->stock, $ledger, $this->escalation, $this->tenant);
+        $this->requests = new \Sanara\Modules\Requests\ProcessingService($db, $tdb, $clock, $this->storage, $this->stock, $ledger, $this->escalation, $this->tenant, $this->sms, $this->smsTexts);
         $this->autonomy = new \Sanara\Modules\Requests\AutonomyService($db, $tdb, $clock, $this->tenant, $this->requests, $this->stock, $ledger);
-        $this->patients = new \Sanara\Modules\Requests\PatientService($db, $tdb, $this->tenant, $clock, $this->storage, $this->jobs, $seq, $ledger, $this->publicPharmacies, $this->presence, $this->escalation);
+        $this->patients = new \Sanara\Modules\Requests\PatientService($db, $tdb, $this->tenant, $clock, $this->storage, $this->jobs, $seq, $ledger, $this->publicPharmacies, $this->presence, $this->escalation, $this->sms, $this->smsTexts);
         $this->returns = new \Sanara\Modules\Sales\ReturnsService($db, $tdb, $clock, $this->sales, $this->cash, $seq, $this->authz, $this->pin, $this->tenant, $this->customers);
         $this->devices = new \Sanara\Modules\Sync\DeviceService($db, $tdb, $clock, $this->audit, $this->tenant);
         $this->sync = new \Sanara\Modules\Sync\SyncService($db, $tdb, $clock, $this->sales, $this->cash, $this->authz, $this->audit, $this->tenant);

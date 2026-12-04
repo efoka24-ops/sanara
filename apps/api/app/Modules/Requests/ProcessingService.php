@@ -9,6 +9,8 @@ use Sanara\Common\Persistence\Db;
 use Sanara\Common\Storage\EncryptedStorage;
 use Sanara\Common\Tenancy\TenantDb;
 use Sanara\Common\Ulid;
+use Sanara\Modules\Notifications\Sms\SmsProvider;
+use Sanara\Modules\Notifications\Sms\SmsTemplates;
 use Sanara\Modules\Stock\StockService;
 
 /** US22 : file de traitement, prise en charge verrouillée, devis et retrait, côté pharmacie. */
@@ -30,6 +32,8 @@ final class ProcessingService
         private readonly RequestLedger $ledger,
         private readonly EscalationService $escalation,
         private readonly \Sanara\Common\Tenancy\TenantContext $ctx,
+        private readonly SmsProvider $sms,
+        private readonly ?SmsTemplates $texts = null,
     ) {
     }
 
@@ -226,7 +230,7 @@ final class ProcessingService
     public function ready(string $id, string $userId): void
     {
         $this->ledger->expire();
-        $this->request($id);
+        $r = $this->request($id);
         $this->db->transaction(function () use ($id, $userId): void {
             $now = $this->clock->stamp();
             if ($this->tdb->update('patient_requests', ['status' => 'ready', 'pickup_expires_at' => $this->ledger->holdUntil(), 'updated_at' => $now], ['id' => $id, 'status' => 'accepted']) !== 1) {
@@ -234,6 +238,10 @@ final class ProcessingService
             }
             $this->ledger->event($id, 'ready', $userId);
         });
+        // T183 : la pharmacie prévient le patient que sa commande est prête, avec le code de retrait.
+        if ($r['phone'] !== '' && is_string($r['pickup_code'])) {
+            $this->sms->send((string) $r['phone'], $this->texts?->render('sms_ready', ['code' => (string) $r['pickup_code']], (string) $r['locale']) ?? "Sanara : votre commande est prete. Code de retrait {$r['pickup_code']}.");
+        }
     }
 
     /** Au comptoir : la commande retrouvée par son code, sans ressaisie. @return array<string, mixed> */

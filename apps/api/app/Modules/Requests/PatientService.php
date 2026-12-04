@@ -12,6 +12,8 @@ use Sanara\Common\Tenancy\TenantContext;
 use Sanara\Common\Tenancy\TenantDb;
 use Sanara\Common\Ulid;
 use Sanara\Modules\Applications\PublicPharmacyService;
+use Sanara\Modules\Notifications\Sms\SmsProvider;
+use Sanara\Modules\Notifications\Sms\SmsTemplates;
 use Sanara\Modules\Sales\Sequences;
 
 /**
@@ -40,6 +42,8 @@ final class PatientService
         private readonly PublicPharmacyService $pharmacies,
         private readonly PresenceService $presence,
         private readonly EscalationService $escalation,
+        private readonly SmsProvider $sms,
+        private readonly ?SmsTemplates $texts = null,
     ) {
     }
 
@@ -210,6 +214,12 @@ final class PatientService
             $this->tdb->update('quotes', ['total' => $total], ['request_id' => $id]);
             $this->ledger->event($id, 'accepted');
         });
+        $after = $this->tdb->select('patient_requests', ['id' => $id], null, 1)[0];
+        // T182 : confirmation du code de retrait par SMS, au cas où le patient perdrait la page de suivi.
+        if (is_string($after['phone'] ?? null) && $after['phone'] !== '' && is_string($after['pickup_code'] ?? null)) {
+            $hours = (int) round((strtotime((string) $after['pickup_expires_at']) - strtotime($this->clock->stamp())) / 3600);
+            $this->sms->send((string) $after['phone'], $this->texts?->render('sms_pickup_code', ['code' => (string) $after['pickup_code'], 'heures' => (string) max(1, $hours)], (string) ($after['locale'] ?? 'fr')) ?? "Sanara : votre code de retrait est {$after['pickup_code']}.");
+        }
         return $this->view($code);
     }
 

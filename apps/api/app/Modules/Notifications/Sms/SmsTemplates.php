@@ -24,6 +24,14 @@ final class SmsTemplates
             'fr' => '{{pharmacie}} : votre solde est de {{montant}}. Merci de passer le regler. Repondez STOP pour ne plus etre relance.',
             'en' => '{{pharmacie}}: your balance is {{montant}}. Please come and settle it. Reply STOP to stop reminders.',
         ],
+        'sms_pickup_code' => [
+            'fr' => 'Sanara : votre code de retrait est {{code}}. A presenter au comptoir, valable {{heures}} h.',
+            'en' => 'Sanara: your pickup code is {{code}}. Show it at the counter, valid for {{heures}} h.',
+        ],
+        'sms_ready' => [
+            'fr' => 'Sanara : votre commande est prete. Code de retrait {{code}}.',
+            'en' => 'Sanara: your order is ready. Pickup code {{code}}.',
+        ],
     ];
     public const MAX = 300;
 

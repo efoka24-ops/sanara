@@ -407,6 +407,27 @@ final class PatientRequestHttpTest extends TestCase
         $this->assertSame('expired', $this->follow($code)['status']);
     }
 
+    public function testT182T183PickupCodeAndReadyStatusAreConfirmedBySms(): void
+    {
+        $p = $this->product('Spasfon', 900, 5);
+        [$code, $id] = $this->quoted([['product_id' => $p, 'quantity' => 1, 'read_text' => 'Spasfon']]);
+        $lineId = $this->follow($code)['quote']['lines'][0]['id'];
+
+        [$status, $body] = $this->call('POST', "/public/requests/$code/decision", ['accept' => [$lineId]]);
+        $this->assertSame(200, $status);
+        $this->assertSame('accepted', $body['status']);
+        $pickupCode = $body['pickup_code'];
+        $this->assertNotEmpty($pickupCode, 'T182 : le code de retrait est renvoyé au patient sur la page de suivi');
+        $this->assertCount(1, $this->sms->sent, 'T182 : confirmation par SMS à la génération du code');
+        $this->assertSame('+237 690 11 22 33', $this->sms->sent[0][0]);
+        $this->assertStringContainsString($pickupCode, $this->sms->sent[0][1]);
+
+        $this->assertSame(204, $this->call('POST', "/app/requests/$id/ready", [], 'pharmacist')[0]);
+        $this->assertCount(2, $this->sms->sent, 'T183 : notification par SMS quand la commande est prête');
+        $this->assertStringContainsString($pickupCode, $this->sms->sent[1][1]);
+        $this->assertSame('ready', $this->follow($code)['status']);
+    }
+
     public function testThePatientMayArrangeTheirOwnDelivery(): void
     {
         $this->assertSame(422, $this->send(['mode' => 'drone'])[0]);
