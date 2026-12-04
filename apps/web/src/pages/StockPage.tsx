@@ -65,10 +65,23 @@ interface Destruction {
   value: number;
   reason: string;
 }
-type Tab = 'items' | 'alerts' | 'destructions' | 'journal';
+type Tab = 'items' | 'alerts' | 'destructions' | 'journal' | 'transfers';
+interface Transfer {
+  id: string;
+  code: string;
+  product: string;
+  lot: string;
+  qty: number;
+  status: string;
+  direction: 'in' | 'out';
+  sender: string;
+  receiver: string | null;
+  sent_at: string;
+}
+const MOTIVES = ['adjustment', 'breakage', 'loss', 'donation', 'sample'];
 type Action =
   | { kind: 'receive'; product: ProductLite | null }
-  | { kind: 'adjust' | 'quarantine' | 'destroy'; lot: Lot }
+  | { kind: 'adjust' | 'quarantine' | 'destroy' | 'transfer'; lot: Lot }
   | null;
 
 const TONE = { ok: 'ok', low: 'wait', out: 'danger' } as const;
@@ -84,6 +97,16 @@ export function StockPage() {
   const [view, setView] = useState<(typeof VIEWS)[number]>('all');
   const [day, setDay] = useState(localDay);
   const [journal, setJournal] = useState<JournalRow[] | null>(null);
+  const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [code, setCode] = useState('');
+  const loadTransfers = useCallback(() => {
+    api<{ items: Transfer[] }>('GET', '/app/stock/transfers')
+      .then((r) => setTransfers(r.items))
+      .catch(() => setTransfers([]));
+  }, []);
+  useEffect(() => {
+    if (tab === 'transfers') loadTransfers();
+  }, [tab, loadTransfers]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [destructions, setDestructions] = useState<Destruction[]>([]);
   const [open, setOpen] = useState<Row | null>(null);
@@ -99,6 +122,7 @@ export function StockPage() {
     reason: '',
     method: '',
     witness: '',
+    motive: 'adjustment',
   });
   const [error, setError] = useState<string | null>(null);
   const [doc, setDoc] = useState<{ title: string; path: string } | null>(null);
@@ -147,6 +171,7 @@ export function StockPage() {
       reason: '',
       method: '',
       witness: '',
+      motive: 'adjustment',
     });
   };
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
@@ -173,7 +198,16 @@ export function StockPage() {
           lot_id: action.lot.id,
           delta: Number(f.delta),
           reason: f.reason,
+          kind: f.motive,
         });
+      } else if (action.kind === 'transfer') {
+        const r = await api<{ code: string }>('POST', '/app/stock/transfers', {
+          lot_id: action.lot.id,
+          qty: Number(f.qty),
+          note: f.reason || null,
+        });
+        toast(t('st.transferSent', { code: r.code }));
+        loadTransfers();
       } else if (action.kind === 'quarantine') {
         await api('POST', `/app/stock/lots/${action.lot.id}/quarantine`, { reason: f.reason });
       } else if (action.kind === 'destroy') {
@@ -311,7 +345,9 @@ export function StockPage() {
       </section>
 
       <div className="tabs" role="tablist">
-        {(['items', 'alerts', 'destructions', ...(write ? ['journal'] : [])] as Tab[]).map((k) => (
+        {(
+          ['items', 'alerts', 'destructions', ...(write ? ['journal', 'transfers'] : [])] as Tab[]
+        ).map((k) => (
           <button
             key={k}
             role="tab"
@@ -378,6 +414,90 @@ export function StockPage() {
             ]}
           />
         </>
+      )}
+
+      {tab === 'transfers' && (
+        <section className="stack" aria-label={t('st.tab.transfers')}>
+          <form
+            className="row"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              try {
+                const r = await api<{ product: string; qty: number }>(
+                  'POST',
+                  '/app/stock/transfers/receive',
+                  { code },
+                );
+                toast(t('st.transferReceived', { product: r.product, qty: r.qty }));
+                setCode('');
+                loadTransfers();
+                loadItems();
+              } catch (err) {
+                toast(errText(err), 'error');
+              }
+            }}
+          >
+            <Field
+              label={t('st.transferCode')}
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+            />
+            <Button type="submit" disabled={code.trim() === ''}>
+              {t('st.transferReceive')}
+            </Button>
+          </form>
+          <Table
+            rowKey={(x: Transfer) => x.id}
+            rows={transfers}
+            columns={[
+              { key: 'c', header: t('st.transferCode'), render: (x) => <b>{x.code}</b> },
+              {
+                key: 'd',
+                header: '',
+                render: (x) =>
+                  t(x.direction === 'out' ? 'st.transferOut' : 'st.transferIn', {
+                    name: x.direction === 'out' ? (x.receiver ?? '…') : x.sender,
+                  }),
+              },
+              {
+                key: 'p',
+                header: t('st.col.productLot'),
+                render: (x) => `${x.product} · ${x.lot} × ${x.qty}`,
+              },
+              {
+                key: 's',
+                header: t('st.col.state'),
+                render: (x) => (
+                  <Badge
+                    tone={
+                      x.status === 'received' ? 'ok' : x.status === 'cancelled' ? 'neutral' : 'wait'
+                    }
+                  >
+                    {t(`st.transferStatus.${x.status}`)}
+                  </Badge>
+                ),
+              },
+              {
+                key: 'a',
+                header: '',
+                render: (x) =>
+                  x.direction === 'out' && x.status === 'in_transit' ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={async () => {
+                        await api('POST', `/app/stock/transfers/${x.id}/cancel`, {});
+                        loadTransfers();
+                        loadItems();
+                      }}
+                    >
+                      {t('common.cancel')}
+                    </Button>
+                  ) : null,
+              },
+            ]}
+          />
+        </section>
       )}
 
       {tab === 'journal' && (
@@ -532,6 +652,14 @@ export function StockPage() {
                       >
                         {t('st.adjust')}
                       </button>
+                      {l.status === 'available' && l.available_qty > 0 && (
+                        <button
+                          className="link-strong"
+                          onClick={() => begin({ kind: 'transfer', lot: l })}
+                        >
+                          {t('st.transfer')}
+                        </button>
+                      )}
                       {l.status === 'available' && (
                         <button
                           className="link-strong"
@@ -638,7 +766,30 @@ export function StockPage() {
                   value={f.delta}
                   onChange={set('delta')}
                 />
+                <label className="sa-field">
+                  <span className="sa-field__label">{t('st.motive')}</span>
+                  <select className="sa-field__input" value={f.motive} onChange={set('motive')}>
+                    {MOTIVES.map((m) => (
+                      <option key={m} value={m}>
+                        {t(`st.kind.${m}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <Field label={t('st.reason')} value={f.reason} onChange={set('reason')} />
+              </>
+            )}
+            {action.kind === 'transfer' && (
+              <>
+                <p className="muted">{t('st.transferHint')}</p>
+                <Field
+                  label={t('st.qty')}
+                  type="number"
+                  min={1}
+                  value={f.qty}
+                  onChange={set('qty')}
+                />
+                <Field label={t('st.transferNote')} value={f.reason} onChange={set('reason')} />
               </>
             )}
             {action.kind === 'quarantine' && (

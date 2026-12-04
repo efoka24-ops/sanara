@@ -387,15 +387,15 @@ MVP 1 : US1→US8, US10→US12, US27, US28 · MVP 2 : US18, US19, US21→US24, U
 
 ## Phase 25 : V2 - US9 Mouvements, pertes, transferts (P2)
 
-- [ ] T216 [P] [US9] Modèles `Transfer`, `TransferLine` et motifs de mouvement
-- [ ] T217 **[TDD]** [US9] Tests : casse, transfert « en transit », accusé de réception, droits
-- [ ] T218 [US9] API et écrans de mouvements motivés et de transferts inter-sites (`apps/web/src/app/(pharmacy)/stock/mouvements/`)
-- [ ] T219 [US9] Historique complet par produit
+- [x] T216 [P] [US9] Modèles `Transfer`, `TransferLine` et motifs de mouvement (transferts entre pharmacies (migration 0032) et motifs de mouvement : casse, perte, don, échantillon, ajustement, transfert envoyé ou annulé)
+- [x] T217 **[TDD]** [US9] Tests : casse, transfert « en transit », accusé de réception, droits (tests TransferHttpTest : casse motivée et valorisée, transfert en transit, accusé de réception, annulation, droits)
+- [x] T218 [US9] API et écrans de mouvements motivés et de transferts inter-sites (`apps/web/src/app/(pharmacy)/stock/mouvements/`) (écran Stock : motif choisi à l’ajustement, « Transférer » sur un lot (code à donner au destinataire), onglet Transferts pour accuser réception par le code et suivre les envois)
+- [x] T219 [US9] Historique complet par produit (historique complet par produit (fiche du produit) et journal des mouvements par jour, exportable)
 
 ## Phase 26 : V2 - US13 Clients et crédit (P2)
 
-- [ ] T220 [P] [US13] Modèles `Customer`, `CreditAccount`, `LoyaltyPoints` (comptes clients et écritures de crédit faits ; reste la fidélité (T223))
-- [ ] T221 **[TDD]** [US13] Tests : plafond de crédit, règlements partiels, relances avec consentement (plafond, règlements partiels, retours et dépassement hors-ligne testés ; restent les relances (T223))
+- [x] T220 [P] [US13] Modèles `Customer`, `CreditAccount`, `LoyaltyPoints` (comptes clients et écritures de crédit faits ; reste la fidélité (T223)) (comptes clients, écritures de crédit et points de fidélité)
+- [x] T221 **[TDD]** [US13] Tests : plafond de crédit, règlements partiels, relances avec consentement (plafond, règlements partiels, retours et dépassement hors-ligne testés ; restent les relances (T223)) (tests : plafond de crédit, règlements partiels, retours, dépassement hors ligne, relances avec consentement, fidélité)
 - [x] T222 [US13] CRUD clients, comptes à crédit, relevés, reçus (`apps/api/src/modules/customers/`) (apps/api/app/Modules/Customers/ : fiches, plafonds, relevés, encaissements avec reçu, crédit à la caisse en ligne et hors-ligne)
 - [x] T223 [US13] Relances automatiques SMS/email et programme de fidélité (relance hebdomadaire par SMS et e-mail des clients qui ont un solde dû et ont accepté les relances (jamais deux fois dans la semaine) ; fidélité : 1 point par 1 000 FCFA, 100 points convertis en avoir de 1 000 FCFA sur le compte)
 - [x] T224 [US13] Pages clients et créances (`apps/web/src/app/(pharmacy)/clients/`) (apps/web/src/pages/CustomersPage.tsx)

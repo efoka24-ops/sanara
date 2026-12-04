@@ -66,6 +66,7 @@ final class Services
     public readonly \Sanara\Modules\Finance\FinanceService $finance;
     public readonly \Sanara\Modules\Notifications\NotificationService $notifications;
     public readonly \Sanara\Modules\Tenants\DataService $data;
+    public readonly \Sanara\Modules\Stock\TransferService $transfers;
     public readonly \Sanara\Modules\Stock\InventoryService $inventory;
     public readonly \Sanara\Modules\Sales\SalesService $sales;
     public readonly \Sanara\Modules\Sales\CashService $cash;
@@ -151,6 +152,7 @@ final class Services
         $this->reference = new \Sanara\Modules\Catalog\ReferenceCatalog($db, $this->catalog);
         $this->stock = new StockService($db, $tdb, $clock, $this->tenant);
         $this->notifications = new \Sanara\Modules\Notifications\NotificationService($db, $clock, $this->authz);
+        $this->transfers = new \Sanara\Modules\Stock\TransferService($db, $tdb, $this->tenant, $clock, $this->stock, $this->catalog);
         $this->data = new \Sanara\Modules\Tenants\DataService($db, $this->tenant, $clock, $this->storage);
         $this->purchases = new \Sanara\Modules\Purchases\PurchaseService($db, $tdb, $this->tenant, $clock, $this->stock, $this->jobs, $this->notifications);
         $this->finance = new \Sanara\Modules\Finance\FinanceService($db, $tdb, $this->tenant, $clock);

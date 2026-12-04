@@ -712,6 +712,17 @@ final class Routes
                 $s->purchases->creditReceived($a['id'], $actor($q));
                 return $r->withStatus(204);
             })->add($perm('purchases.write'));
+            // --- Transferts entre pharmacies (US9) ---
+            $g->get('/stock/transfers', fn (Request $q, Response $r) => $json($r, ['items' => $s->transfers->list()]))->add($perm('stock.read'));
+            $g->post('/stock/transfers', function (Request $q, Response $r) use ($s, $json, $body, $actor) {
+                $b = $body($q);
+                return $json($r, $s->transfers->send((string) ($b['lot_id'] ?? ''), (int) ($b['qty'] ?? 0), isset($b['note']) ? (string) $b['note'] : null, $actor($q)), 201);
+            })->add($perm('stock.write'));
+            $g->post('/stock/transfers/receive', fn (Request $q, Response $r) => $json($r, $s->transfers->receive((string) ($body($q)['code'] ?? ''), $actor($q))))->add($perm('stock.write'));
+            $g->post('/stock/transfers/{id}/cancel', function (Request $q, Response $r, array $a) use ($s, $actor) {
+                $s->transfers->cancel($a['id'], $actor($q));
+                return $r->withStatus(204);
+            })->add($perm('stock.write'));
             $g->get('/stock/journal', function (Request $q, Response $r) use ($s, $json) {
                 $p = $q->getQueryParams();
                 $today = (new \DateTimeImmutable('now', new \DateTimeZone('Africa/Douala')))->format('Y-m-d');
@@ -733,7 +744,7 @@ final class Routes
             $g->get('/stock/products/{id}/movements', fn (Request $q, Response $r, array $a) => $json($r, ['items' => $s->stock->movements($a['id'])]))->add($perm('stock.read'));
             $g->post('/stock/adjustments', function (Request $q, Response $r) use ($s, $json, $body, $actor) {
                 $b = $body($q);
-                $id = $s->stock->adjust((string) ($b['product_id'] ?? ''), (string) ($b['lot_id'] ?? ''), (int) ($b['delta'] ?? 0), (string) ($b['reason'] ?? ''), $actor($q), in_array($b['kind'] ?? '', ['breakage', 'loss', 'adjustment'], true) ? (string) $b['kind'] : 'adjustment');
+                $id = $s->stock->adjust((string) ($b['product_id'] ?? ''), (string) ($b['lot_id'] ?? ''), (int) ($b['delta'] ?? 0), (string) ($b['reason'] ?? ''), $actor($q), in_array($b['kind'] ?? '', ['breakage', 'loss', 'donation', 'sample', 'adjustment'], true) ? (string) $b['kind'] : 'adjustment');
                 $s->audit->record('stock.adjust', ['user_id' => $actor($q), 'tenant_id' => $q->getAttribute('tenantId'), 'movement_id' => $id]);
                 return $json($r, ['movement_id' => $id], 201);
             })->add($perm('stock.write'));
