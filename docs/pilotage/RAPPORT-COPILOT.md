@@ -17,12 +17,23 @@
 - Vitest : `@sanara/assistant` 20 tests OK (23 après l'ajout du présent lot ne change rien ici), `@sanara/desktop` 57 tests OK.
 - Playwright : non exécuté en suite complète au départ (trop long à répéter à chaque lot) ; exécuté fichier par fichier au fil des tâches, voir « Vérifications » de chaque tâche.
 
+**Vérification de fin de session (après les commits ci-dessous, commit `2e5e425`) :**
+
+- PHPUnit (suite complète) : 345 tests, 2167 assertions, **1 échec** (le même `EscalationHttpTest::testTheCronRunsTheChain` qu'au départ, pas de régression), 1 avertissement. Durée 12:07.
+- Typecheck web et desktop : `tsc --noEmit` sans erreur sur les deux.
+- Lint : `✖ 10 problems (0 errors, 10 warnings)`, exit code 0.
+- Vitest `@sanara/assistant` : 25/25 OK. Vitest `@sanara/desktop` : 57/57 OK. Vitest `@sanara/i18n` : 3/3 OK.
+
 ## Tâches
 
-| Tâche                               | Statut | Commit    | Fichiers principaux                | Tests ajoutés          | Résultat des tests                                                                              |
-| ----------------------------------- | ------ | --------- | ---------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------- |
-| Correction lint (hors liste)        | fait   | `6b2f771` | `apps/web/src/pages/PosPage.tsx`   | —                      | `pnpm lint` : 0 erreur, 10 avertissements (0 exit code)                                         |
-| Lot 0 : test US25 (niveaux, droits) | fait   | `6079cfe` | `tests/e2e/us25-assistant.spec.ts` | 2 scénarios Playwright | `pnpm exec playwright test tests/e2e/us25-assistant.spec.ts --reporter=line` : 2 passed (58.8s) |
+| Tâche                                            | Statut              | Commit    | Fichiers principaux                                                                             | Tests ajoutés                                                    | Résultat des tests                                                                              |
+| ------------------------------------------------ | ------------------- | --------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Correction lint (hors liste)                     | fait                | `6b2f771` | `apps/web/src/pages/PosPage.tsx`                                                                | —                                                                | `pnpm lint` : 0 erreur, 10 avertissements (0 exit code)                                         |
+| Lot 0 : test US25 (niveaux, droits)              | fait                | `6079cfe` | `tests/e2e/us25-assistant.spec.ts`                                                              | 2 scénarios Playwright                                           | `pnpm exec playwright test tests/e2e/us25-assistant.spec.ts --reporter=line` : 2 passed (58.8s) |
+| T306 (partiel) : familles autorisées au niveau 3 | partiel             | `96fe1fb` | migration 0035, `AutonomyPolicy.php`, `AutonomyService.php`, `autonomy.ts`, `AssistantPage.tsx` | 3 cas Vitest, `AutonomyHttpTest::testT306...`                    | Vitest assistant 25/25 OK ; PHPUnit `AutonomyHttpTest` 5/5 OK (67 assertions)                   |
+| T214 : isolation des données apprises            | fait (vérif. + doc) | `c5b9976` | `docs/assistant-donnees.md`                                                                     | aucun (test déjà existant)                                       | `PatientRequestHttpTest::testTheReaderLearnsFromThePharmacistsChoices` OK (13 assertions)       |
+| T298 : mouvement « Libération » tracé            | fait                | `1286c7f` | `RequestLedger.php`, `PatientRequestHttpTest.php`, `fr.json`, `en.json`                         | `testT298ReservedStockIsReleasedWithATracedMovementAfter24Hours` | OK, 13 assertions (horloge avancée 23 h puis 25 h)                                              |
+| T315 : alerte allergie (vérification)            | fait (déjà couvert) | `2e5e425` | `tasks.md` (case cochée)                                                                        | aucun (test déjà existant)                                       | `PatientRecordHttpTest::testAnAllergyBlocksTheSaleUntilItIsAcknowledged` OK (4 assertions)      |
 
 ## Détail par tâche
 
@@ -42,11 +53,39 @@
 - Comment vérifier : `corepack pnpm exec playwright test tests/e2e/us25-assistant.spec.ts --reporter=line` → `2 passed (58.8s)`. Remarque : le code de sortie du processus peut afficher 1 à cause de la fermeture du serveur Vite par Playwright (voir section 4 du prompt, « Node plante parfois sans raison ») ; le nombre de tests passés/échoués fait foi.
 - Points à relire en priorité par le chef de projet : le test utilise une navigation par clic de menu après connexion (jamais `page.goto` sur une page de l'espace pharmacie connecté), conformément à la consigne de session en mémoire ; vérifier que ce schéma est repris pour les prochains tests ajoutés.
 
+### T306 — Familles autorisées au niveau 3 (partiel)
+
+- Ce qui est fait : migration `0035_autonomy_families.sql` (`autonomy_rules.allowed_families`, JSON, `null` = toutes les familles) ; `AutonomyPolicy::decide()` (PHP) et `decideAutonomy()` (TypeScript) refusent une ligne dont la famille de produit est absente ou hors de la liste autorisée, raison `family` ; écran Assistant : case à cocher « Toutes les familles de produits » ou liste à cocher par famille (`GET /app/families`).
+- Ce qui manque (partiel) : le reste de la maquette H6 citée par T306 (réglages détaillés du niveau 2, indicateurs 30 jours, corrections propres à la pharmacie, partage anonymisé) existait déjà avant ce lot (commit `a1cbb33` antérieur) mais n'a pas été revérifié intégralement contre la maquette ici ; T306 reste décoché.
+- Comment vérifier : `corepack pnpm --filter @sanara/assistant exec vitest run` (25 tests OK) ; `cd apps/api && php vendor/bin/phpunit --no-coverage tests/Requests/AutonomyHttpTest.php` (5 tests, 67 assertions, OK).
+- Points à relire en priorité par le chef de projet : le choix de refuser (plutôt qu'autoriser) un produit sans famille assignée quand une restriction est active (voir « Décisions à valider »).
+
+### T214 — Isolation des données apprises entre pharmacies (vérification + documentation)
+
+- Ce qui est fait : vérifié que `ProcessingService::lexicon()` lit exclusivement via `TenantDb`, filtré automatiquement par `tenant_id` ; le test existant `PatientRequestHttpTest::testTheReaderLearnsFromThePharmacistsChoices` prouve qu'un utilisateur du tenant T2 voit un lexique vide après des corrections faites dans T1. Documentation ajoutée dans `docs/assistant-donnees.md`.
+- Ce qui manque : le partage anonymisé inter-pharmacies lui-même (prévu par la spec US25) n'est pas construit ; T214 reste décoché par choix (voir « Décisions à valider »).
+- Comment vérifier : `cd apps/api && php vendor/bin/phpunit --no-coverage --filter testTheReaderLearnsFromThePharmacistsChoices tests/Requests/PatientRequestHttpTest.php` → OK, 13 assertions.
+- Points à relire en priorité par le chef de projet : confirmer que le choix documenté (pas d'interrupteur tant qu'il n'y a pas de fonctionnalité) convient.
+
+### T298 — Mouvement « Libération » tracé dans le journal de stock
+
+- Ce qui est fait : `RequestLedger::expire()` insère, pour chaque ligne disponible du devis expiré, un mouvement `stock_movements` de type `release` (quantité 0, informatif — le disponible ne dépendait déjà que de `reserved()`, jamais d'un mouvement physique). Visible dans le journal H8 (`StockPage.tsx`, onglet Journal) sous « Libération » (`st.kind.release`, fr et en).
+- Ce qui manque : rien sur le périmètre de la tâche.
+- Comment vérifier : `cd apps/api && php vendor/bin/phpunit --no-coverage --filter testT298ReservedStockIsReleasedWithATracedMovementAfter24Hours tests/Requests/PatientRequestHttpTest.php` → OK, 13 assertions.
+- Points à relire en priorité par le chef de projet : le choix d'une quantité 0, purement traçable (voir « Décisions à valider »).
+
+### T315 — Alerte allergie à la délivrance (vérification)
+
+- Ce qui est fait : vérifié que `POST /app/patients/{id}/allergy-check` et le blocage de vente (`409 allergy_alert` jusqu'à acquittement) existent côté API (`PatientService::allergyMatches`, `SalesService`), avec la fenêtre C2 déjà présente dans `apps/web/src/pages/PosPage.tsx`.
+- Ce qui manque : aucun test Playwright dédié à ce parcours précis (seul le PHPUnit existe) — angle mort possible pour une régression côté écran seul.
+- Comment vérifier : `cd apps/api && php vendor/bin/phpunit --no-coverage --filter testAnAllergyBlocksTheSaleUntilItIsAcknowledged tests/Patients/PatientRecordHttpTest.php` → OK, 4 assertions.
+- Points à relire en priorité par le chef de projet : aucun.
+
 ## Migrations ajoutées
 
-| Fichier                 | Tables / colonnes | Ajoutée à TenantTables ? |
-| ----------------------- | ----------------- | ------------------------ |
-| (aucune pour l'instant) |                   |                          |
+| Fichier                                                   | Tables / colonnes                              | Ajoutée à TenantTables ?            |
+| --------------------------------------------------------- | ---------------------------------------------- | ----------------------------------- |
+| `apps/api/database/migrations/0035_autonomy_families.sql` | `autonomy_rules.allowed_families` (TEXT, JSON) | Oui (`autonomy_rules` y était déjà) |
 
 ## Nouvelles routes et permissions
 
@@ -56,15 +95,19 @@
 
 ## Blocages
 
-| Tâche                                                        | Ce qui bloque                                                                                       | Ce que j'ai essayé                           | Erreur exacte | Qui peut débloquer            |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------- | ----------------------------- |
-| T204, T130, T131, T132, T001a, T001b, T004, T005, T006, T278 | Nécessitent du matériel réel, un certificat, des identifiants de production ou le pharmacien pilote | Non tentés (hors périmètre par construction) | —             | Propriétaire / chef de projet |
+| Tâche                                                                                                                                                        | Ce qui bloque                                                                                         | Ce que j'ai essayé                             | Erreur exacte | Qui peut débloquer                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------- | ------------------------------------ |
+| T204, T130, T131, T132, T001a, T001b, T004, T005, T006, T278                                                                                                 | Nécessitent du matériel réel, un certificat, des identifiants de production ou le pharmacien pilote   | Non tentés (hors périmètre par construction)   | —             | Propriétaire / chef de projet        |
+| T178 (doublons entre pharmacies), T182-184/T197/T299 (vérifier retrait/QR), T155-156 (jours fériés), T191-192/T296 (réglages d'escalade), T314 (rapports C5) | Lot 1 trop large pour une seule session ; chaque point demande une conception propre (voir « Dette ») | Analysés mais non commencés dans cette session | —             | Prochaine session Copilot sur ce lot |
 
 ## Décisions à valider
 
-| Sujet              | Option retenue                                               | Autres options                                      | Pourquoi                                                                                                       |
-| ------------------ | ------------------------------------------------------------ | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Test US33 du lot 0 | Reporté au lot qui livrera T259/T260 plutôt qu'ajouté à vide | L'ajouter maintenant contre l'écran actuel, partiel | Un test Playwright sans l'écran complet qu'il est censé vérifier donnerait une fausse impression de couverture |
+| Sujet                                           | Option retenue                                                      | Autres options                                             | Pourquoi                                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Test US33 du lot 0                              | Reporté au lot qui livrera T259/T260 plutôt qu'ajouté à vide        | L'ajouter maintenant contre l'écran actuel, partiel        | Un test Playwright sans l'écran complet qu'il est censé vérifier donnerait une fausse impression de couverture |
+| T306 : produit sans famille, restriction active | Refusé (raison `family`), jamais autorisé par défaut                | Autoriser par défaut un produit sans famille               | Option la plus prudente : impossible de vérifier qu'un produit sans famille respecte une restriction déclarée  |
+| T214 : interrupteur de partage anonymisé        | Aucun interrupteur ajouté tant qu'aucun partage n'existe réellement | Ajouter un réglage désactivé par défaut, en préparation    | Un réglage sans fonctionnalité derrière induirait la pharmacie en erreur sur ses données                       |
+| T298 : nature du mouvement « Libération »       | Mouvement informatif à quantité 0, sans effet sur le stock calculé  | Mouvement à quantité réelle, modifiant le total du journal | La réservation n'a jamais été un mouvement physique ; une quantité réelle fausserait le total du journal       |
 
 ## Tests en échec ou instables
 
@@ -76,3 +119,4 @@
 
 - Le dépôt contient plusieurs copies de travail (`Sanara-wt-public`, `Sanara-wt-assistant`, `Sanara-wt-commerce`, `Sanara-wt-backoffice`) issues d'une session antérieure à quatre agents parallèles, sur les branches `copilot/lot-*`. Une partie de ce travail a déjà été fusionnée dans `main` (voir les commits `410445c`, `0ce56a7`, `7b91afd`, `a1cbb33`). À vérifier avec le chef de projet si ces branches/arbres de travail peuvent être supprimés ou s'il reste du contenu à récupérer avant suppression.
 - `EscalationHttpTest::testTheCronRunsTheChain` échoue déjà avant ce lot (voir ci-dessus) : à corriger sans attendre, car il touche la chaîne d'escalade urgente (T191/T192/T296, prévue au lot 1).
+- **Lot 1 non terminé.** Restent, dans l'ordre du prompt : T182-184/T197/T299 (vérifier le code de retrait, le statut « prête », le retrait en caisse, la page de suivi, le QR), T178 (doublons **entre pharmacies différentes** — nécessite une analyse d'architecture : `TenantDb` ne peut par construction pas comparer deux tenants ; une empreinte cross-tenant demanderait une table dédiée, hors de `TenantTables::SCOPED`, à concevoir avec soin pour ne pas fragiliser `TenantIsolationTest`/`NoRawSqlTest`), T155-156 (jours fériés par pays), T191-192/T296 (réglages d'escalade par pharmacie), T314 (rapports C5 : prévision, produits dormants, export Excel, envoi planifié).
