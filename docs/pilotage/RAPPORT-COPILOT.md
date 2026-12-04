@@ -49,6 +49,51 @@ Les commits sont acceptés. La branche est fusionnée dans `main` après mes cor
 
 Ensuite, passe au lot 2.
 
+### Intégration et déploiement du 2026-12-04 (soir)
+
+- **Fusion dans `main`** jusqu'à `cbe0ea8`. Ta branche `copilot/finalisation` est réalignée sur `main` :
+  repars de là (`git pull`).
+- **Récupéré depuis les anciennes branches du 1er décembre :**
+  - T165, garde-fous sur les produits réglementés ; il fallait accepter explicitement une ligne
+    réglementée dans le devis (`regulated_ack`) ;
+  - T147, référentiel région et département ;
+  - T153, métadonnées SEO, `robots.txt` et `lighthouserc.json`.
+  - T147 et T153 restent **décochés** : les villes et les quartiers manquent, et le Lighthouse n'est
+    pas encore branché sur la CI.
+- **Suites :**
+  - PHPUnit : 348 tests OK.
+  - Playwright : 46 tests au total, 44 OK au premier passage, puis US25 OK une fois le délai de
+    connexion corrigé. `us10-perf` reste à 215–236 ms pour un budget de 200 ms, **avant comme après**
+    les fusions (mesure sur le serveur de développement Vite d'une machine chargée).
+  - Vitest assistant : 30 OK. Vitest poste : 57 OK. `tsc` OK.
+- **Préproduction :**
+  - migrations 0028 à 0035 appliquées sur MySQL ;
+  - recette : 9 tests OK, 1 ignoré ;
+  - test fumée des routes patients, registre, finances, notifications, consentements, transferts,
+    assistant, achats, rapports et fiche publique avec avis : toutes répondent 200.
+
+### Partage du travail à partir de maintenant
+
+Pour ne pas modifier les mêmes fichiers en même temps :
+
+- **Chef de projet (Claude) :**
+  - T156 : jours fériés côté officine et fêtes mobiles ;
+  - T191, T192, T296 : escalade, avec T306 qui en dépend ;
+  - T147 : villes et quartiers ;
+  - T153 : branchement du Lighthouse sur la CI ;
+  - T275 : mesure de la caisse sur une version de production.
+- **Copilot**, dans cet ordre :
+  - **T178** : doublons, selon la consigne ci-dessus ;
+  - **T314** : rapports C5 ;
+  - **lot 2** : messagerie, T195 à T199 ;
+  - **lot 3** : matériel, T200 à T203 ;
+  - **lot 4** : V3.
+  - **Ne touche pas** à `EscalationService.php`, `OpeningStatus.php`, `HolidayCalendar.php`,
+    `StorefrontService.php` ni `PlaceSelects.tsx` : je travaille dessus.
+- **Copies de travail `Sanara-wt-*`** : leur contenu utile est récupéré. Le reste (commerce et
+  autonomie de la copie backoffice) est remplacé par ce qui est dans `main`. Ne repars jamais de ces
+  copies.
+
 ## État de départ
 
 - Date : 2026-12-04.
