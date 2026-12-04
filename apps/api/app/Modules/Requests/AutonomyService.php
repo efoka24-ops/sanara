@@ -22,7 +22,7 @@ use Sanara\Modules\Stock\StockService;
  */
 final class AutonomyService
 {
-    public const DEFAULTS = ['min_confidence' => 90, 'sampling_percent' => 10, 'alert_below' => 85];
+    public const DEFAULTS = ['min_confidence' => 90, 'sampling_percent' => 10, 'alert_below' => 85, 'allowed_families' => null];
     private const WINDOW_DAYS = 30;
 
     /** @var \Closure(int): bool tirage de l'échantillon, remplaçable dans les tests */
@@ -46,12 +46,17 @@ final class AutonomyService
         return (int) ($this->db->one('SELECT autonomy_level FROM tenants WHERE id = ?', [$this->ctx->require()])['autonomy_level'] ?? 1);
     }
 
-    /** @return array{min_confidence: int, sampling_percent: int, alert_below: int} */
+    /** @return array{min_confidence: int, sampling_percent: int, alert_below: int, allowed_families: ?list<string>} */
     public function rules(): array
     {
         $row = $this->tdb->select('autonomy_rules', [], null, 1)[0] ?? null;
-        return $row === null ? self::DEFAULTS : [
+        if ($row === null) {
+            return self::DEFAULTS;
+        }
+        $families = $row['allowed_families'] === null ? null : json_decode((string) $row['allowed_families'], true);
+        return [
             'min_confidence' => (int) $row['min_confidence'], 'sampling_percent' => (int) $row['sampling_percent'], 'alert_below' => (int) $row['alert_below'],
+            'allowed_families' => is_array($families) ? array_values(array_map('strval', $families)) : null,
         ];
     }
 
@@ -158,14 +163,19 @@ final class AutonomyService
             }
             $rules[$key] = $v;
         }
-        $row = ['updated_by' => $userId, 'updated_at' => $this->clock->stamp()] + $rules;
+        // T306 : familles autorisées au niveau 3. Null = toutes ; sinon liste d'identifiants non vide.
+        $families = array_key_exists('allowed_families', $in) ? $in['allowed_families'] : null;
+        if ($families !== null && (!is_array($families) || $families === [] || !array_is_list($families) || !array_reduce($families, static fn (bool $ok, $f) => $ok && is_string($f) && $f !== '', true))) {
+            throw new ApiException('validation_failed', 422, ['fields' => ['allowed_families' => 'invalid']]);
+        }
+        $row = ['updated_by' => $userId, 'updated_at' => $this->clock->stamp(), 'allowed_families' => $families === null ? null : json_encode(array_values($families))] + $rules;
         $current = $this->tdb->select('autonomy_rules', [], null, 1)[0] ?? null;
         if ($current === null) {
             $this->tdb->insert('autonomy_rules', ['id' => Ulid::generate()] + $row);
         } else {
             $this->tdb->update('autonomy_rules', $row, ['id' => $current['id']]);
         }
-        (new AuditLogger($this->db, $this->clock))->record('assistant.rules', ['tenant_id' => $this->ctx->require(), 'user_id' => $userId, 'after' => $rules]);
+        (new AuditLogger($this->db, $this->clock))->record('assistant.rules', ['tenant_id' => $this->ctx->require(), 'user_id' => $userId, 'after' => $rules + ['allowed_families' => $families]]);
     }
 
     /**
@@ -201,13 +211,14 @@ final class AutonomyService
             $candidates[] = [
                 'confidence' => is_int($l['read_confidence'] ?? null) ? max(0, min(100, $l['read_confidence'])) : 0,
                 'regulatory' => $p === null ? null : (string) $p['regulatory_status'], 'available' => $available,
+                'family' => $p === null ? null : $p['family_id'],
             ];
             $read = is_string($l['read_text'] ?? null) ? trim($l['read_text']) : '';
             $quoteLines[] = ['product_id' => $productId, 'quantity' => $qty, 'read_text' => $read !== '' ? $read : ($p['name'] ?? ''), 'read_confidence' => $candidates[$i]['confidence']];
         }
         $flags = array_values(array_filter($anomalies, 'is_string'));
         $rules = $this->rules();
-        $decision = AutonomyPolicy::decide($this->level(), $rules['min_confidence'], $candidates, $flags);
+        $decision = AutonomyPolicy::decide($this->level(), $rules['min_confidence'], $candidates, $flags, $rules['allowed_families']);
         if ($decision['mode'] !== 'auto') {
             return $decision;
         }

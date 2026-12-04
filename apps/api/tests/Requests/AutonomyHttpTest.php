@@ -171,4 +171,34 @@ final class AutonomyHttpTest extends TestCase
         $this->assertSame([20, 75.0, true], [$view['stats']['lines'], (float) $view['stats']['accepted_rate'], $view['alert']]);
         $this->assertSame(75.0, (float) $view['stats']['trend'][0]['accepted_rate']);
     }
+
+    public function testT306OnlyAllowedFamiliesLeaveAutomaticallyAtLevelThree(): void
+    {
+        $famA = $this->call('POST', '/app/families', ['name' => 'Antalgiques'], 'owner')[1]['id'];
+        $famB = $this->call('POST', '/app/families', ['name' => 'Antibiotiques'], 'owner')[1]['id'];
+        $inA = $this->call('POST', '/app/products', ['name' => 'Paracétamol 500 mg', 'regulatory_status' => 'free', 'sale_price' => 1000, 'purchase_price' => 600, 'vat_bp' => 0, 'family_id' => $famA], 'owner')[1]['id'];
+        $inB = $this->call('POST', '/app/products', ['name' => 'Amoxicilline 500 mg', 'regulatory_status' => 'free', 'sale_price' => 1200, 'purchase_price' => 700, 'vat_bp' => 0, 'family_id' => $famB], 'owner')[1]['id'];
+        $noFamily = $this->call('POST', '/app/products', ['name' => 'Sans famille', 'regulatory_status' => 'free', 'sale_price' => 900, 'purchase_price' => 500, 'vat_bp' => 0], 'owner')[1]['id'];
+        foreach ([$inA, $inB, $noFamily] as $p) {
+            $this->call('POST', '/app/stock/receipts', ['product_id' => $p, 'lot_number' => "L-$p", 'expiry' => '2030-01-01', 'quantity' => 10, 'unit_cost' => 500], 'owner');
+        }
+        $this->call('PUT', '/app/assistant/autonomy/level', ['level' => 3, 'confirm' => true], 'owner');
+        $this->assertSame(204, $this->call('PUT', '/app/assistant/autonomy/rules', ['min_confidence' => 90, 'sampling_percent' => 0, 'alert_below' => 85, 'allowed_families' => [$famA]], 'owner')[0]);
+        $this->assertSame([$famA], $this->call('GET', '/app/assistant/autonomy', null, 'owner')[1]['rules']['allowed_families']);
+
+        [$reqA] = $this->request();
+        $this->assertSame(['mode' => 'auto', 'sampled' => false], $this->auto($reqA, [['product_id' => $inA, 'quantity' => 1, 'read_text' => 'Paracétamol', 'read_confidence' => 96]])[1], 'famille autorisée : devis automatique');
+
+        [$reqB] = $this->request();
+        $this->assertSame('family', $this->auto($reqB, [['product_id' => $inB, 'quantity' => 1, 'read_text' => 'Amoxicilline', 'read_confidence' => 96]])[1]['reason'], 'famille non autorisée');
+
+        [$reqC] = $this->request();
+        $this->assertSame('family', $this->auto($reqC, [['product_id' => $noFamily, 'quantity' => 1, 'read_text' => 'Sans famille', 'read_confidence' => 96]])[1]['reason'], 'aucune famille : refusé par prudence');
+
+        // Sans restriction (null), toutes les familles peuvent partir seules.
+        $this->assertSame(204, $this->call('PUT', '/app/assistant/autonomy/rules', ['min_confidence' => 90, 'sampling_percent' => 0, 'alert_below' => 85, 'allowed_families' => null], 'owner')[0]);
+        $this->assertNull($this->call('GET', '/app/assistant/autonomy', null, 'owner')[1]['rules']['allowed_families']);
+        [$reqD] = $this->request();
+        $this->assertSame(['mode' => 'auto', 'sampled' => false], $this->auto($reqD, [['product_id' => $inB, 'quantity' => 1, 'read_text' => 'Amoxicilline', 'read_confidence' => 96]])[1]);
+    }
 }

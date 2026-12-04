@@ -58,6 +58,29 @@ describe('decideAutonomy (US25)', () => {
       ]),
     ).toEqual({ mode: 'human', reason: 'regulated' });
   });
+
+  it('T306 : sans restriction de famille (null), tout statut libre peut partir seul', () => {
+    expect(
+      decideAutonomy(3, { ...DEFAULT_RULES, allowedFamilies: null }, [
+        { ...ok, family: 'fam-antalgiques' },
+      ]),
+    ).toEqual({ mode: 'auto' });
+  });
+
+  it('T306 : une famille hors de la liste autorisée renvoie au pharmacien avec la raison « family »', () => {
+    const rules = { ...DEFAULT_RULES, allowedFamilies: ['fam-antalgiques'] };
+    expect(decideAutonomy(3, rules, [{ ...ok, family: 'fam-antalgiques' }])).toEqual({
+      mode: 'auto',
+    });
+    expect(decideAutonomy(3, rules, [{ ...ok, family: 'fam-antibiotiques' }])).toEqual({
+      mode: 'human',
+      reason: 'family',
+    });
+    expect(decideAutonomy(3, rules, [{ ...ok, family: null }])).toEqual({
+      mode: 'human',
+      reason: 'family',
+    });
+  });
 });
 
 describe('suggestDowngrade (US25)', () => {

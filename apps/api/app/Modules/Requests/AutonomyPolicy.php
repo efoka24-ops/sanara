@@ -13,11 +13,12 @@ use Sanara\Modules\Catalog\ProductPolicy;
 final class AutonomyPolicy
 {
     /**
-     * @param list<array{confidence: int, regulatory: ?string, available: bool}> $lines
+     * @param list<array{confidence: int, regulatory: ?string, available: bool, family?: ?string}> $lines
      * @param list<string> $anomalies
+     * @param ?list<string> $allowedFamilies T306 : familles autorisées au niveau 3. Null = toutes.
      * @return array{mode: string, reason?: string}
      */
-    public static function decide(int $level, int $minConfidence, array $lines, array $anomalies = []): array
+    public static function decide(int $level, int $minConfidence, array $lines, array $anomalies = [], ?array $allowedFamilies = null): array
     {
         $human = static fn (string $reason): array => ['mode' => 'human', 'reason' => $reason];
         if ($level < 3) {
@@ -37,6 +38,14 @@ final class AutonomyPolicy
         foreach ($lines as $l) {
             if (!ProductPolicy::autoQuoteAllowed((string) $l['regulatory'])) {
                 return $human('regulated');
+            }
+        }
+        if ($allowedFamilies !== null) {
+            foreach ($lines as $l) {
+                $family = $l['family'] ?? null;
+                if ($family === null || !in_array($family, $allowedFamilies, true)) {
+                    return $human('family');
+                }
             }
         }
         foreach ($lines as $l) {

@@ -12,6 +12,7 @@ interface Rules {
   min_confidence: number;
   sampling_percent: number;
   alert_below: number;
+  allowed_families: string[] | null;
 }
 interface Overview {
   level: Level;
@@ -49,6 +50,7 @@ export function AssistantPage() {
   const [view, setView] = useState<Overview | null>(null);
   const [samples, setSamples] = useState<Sample[]>([]);
   const [rules, setRules] = useState<Rules | null>(null);
+  const [families, setFamilies] = useState<{ id: string; name: string }[]>([]);
   const [asking, setAsking] = useState<{ level: Level; reason: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const owner = can('assistant.configure');
@@ -61,6 +63,12 @@ export function AssistantPage() {
     api<{ items: Sample[] }>('GET', '/app/assistant/samples').then((r) => setSamples(r.items));
   }, []);
   useEffect(load, [load]);
+  useEffect(() => {
+    if (owner)
+      api<{ items: { id: string; name: string }[] }>('GET', '/app/families').then((r) =>
+        setFamilies(r.items),
+      );
+  }, [owner]);
 
   async function changeLevel(level: Level, confirm: boolean, reason = '') {
     try {
@@ -236,6 +244,40 @@ export function AssistantPage() {
             value={String(rules.alert_below)}
             onChange={(e) => setRules({ ...rules, alert_below: Number(e.target.value) })}
           />
+          <div className="stack">
+            <label>
+              <input
+                type="checkbox"
+                checked={rules.allowed_families === null}
+                onChange={(e) =>
+                  setRules({ ...rules, allowed_families: e.target.checked ? null : [] })
+                }
+              />{' '}
+              {t('ast.allFamilies')}
+            </label>
+            {rules.allowed_families !== null && (
+              <div className="cards">
+                {families.map((f) => (
+                  <label key={f.id}>
+                    <input
+                      type="checkbox"
+                      checked={rules.allowed_families!.includes(f.id)}
+                      onChange={(e) =>
+                        setRules({
+                          ...rules,
+                          allowed_families: e.target.checked
+                            ? [...rules.allowed_families!, f.id]
+                            : rules.allowed_families!.filter((id) => id !== f.id),
+                        })
+                      }
+                    />{' '}
+                    {f.name}
+                  </label>
+                ))}
+                {families.length === 0 && <p className="muted">{t('ast.noFamilies')}</p>}
+              </div>
+            )}
+          </div>
           <div className="actions">
             <Button onClick={saveRules}>{t('common.save')}</Button>
           </div>

@@ -17,12 +17,15 @@ export interface AutonomyRules {
   samplingPercent: number;
   /** Sous ce taux de lectures acceptées sans correction, l'écran propose de redescendre d'un niveau. */
   alertBelow: number;
+  /** T306 : familles de produits autorisées au niveau 3. `null` = toutes les familles. */
+  allowedFamilies: string[] | null;
 }
 
 export const DEFAULT_RULES: AutonomyRules = {
   minConfidence: 90,
   samplingPercent: 10,
   alertBelow: 85,
+  allowedFamilies: null,
 };
 
 /** Statuts réglementaires des produits, du plus libre au plus contrôlé. */
@@ -34,10 +37,19 @@ export interface Candidate {
   /** Statut du produit retenu, ou null si aucun produit du catalogue ne correspond. */
   regulatory: RegulatoryStatus | null;
   available: boolean;
+  /** T306 : identifiant de la famille du produit retenu, ou null si aucune famille (ou aucun produit). */
+  family?: string | null;
 }
 
 export type HumanReason =
-  'level' | 'empty' | 'anomaly' | 'unmatched' | 'regulated' | 'low_confidence' | 'unavailable';
+  | 'level'
+  | 'empty'
+  | 'anomaly'
+  | 'unmatched'
+  | 'regulated'
+  | 'family'
+  | 'low_confidence'
+  | 'unavailable';
 
 export type Decision = { mode: 'auto' } | { mode: 'human'; reason: HumanReason };
 
@@ -62,6 +74,11 @@ export function decideAutonomy(
   if (lines.some((l) => l.regulatory === null)) return { mode: 'human', reason: 'unmatched' };
   if (lines.some((l) => !autoQuoteAllowed(l.regulatory!)))
     return { mode: 'human', reason: 'regulated' };
+  if (
+    rules.allowedFamilies !== null &&
+    lines.some((l) => l.family == null || !rules.allowedFamilies!.includes(l.family))
+  )
+    return { mode: 'human', reason: 'family' };
   if (lines.some((l) => l.confidence < rules.minConfidence))
     return { mode: 'human', reason: 'low_confidence' };
   if (lines.some((l) => !l.available)) return { mode: 'human', reason: 'unavailable' };
