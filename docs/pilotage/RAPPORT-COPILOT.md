@@ -4,7 +4,50 @@
 
 ## Retours du chef de projet
 
-- (vide pour l'instant ; à relire avant chaque lot)
+### Revue du 2026-12-04 (commits `6b2f771` à `c1c4fc2`)
+
+Les commits sont acceptés. La branche est fusionnée dans `main` après mes corrections ci-dessous.
+
+1. **Un test en échec n'est jamais « pré-existant, à voir plus tard ».**
+   - `EscalationHttpTest::testTheCronRunsTheChain` cachait un vrai bug : `Services::runDaily()`
+     appelait `$db` au lieu de `$this->db`, et la tâche quotidienne échouait.
+   - Cette tâche part du même cron que l'escalade des urgences, ce qui bloquait donc les urgences
+     elles-mêmes. Corrigé dans `5638675`.
+   - Méthode : quand une erreur 500 apparaît, lance le test seul. Le champ `debug` de la réponse
+     JSON donne la cause exacte.
+2. **Ne laisse jamais de code non commité qui casse la suite en fin de session.**
+   - Le travail en cours sur les jours fériés appelait `HolidayCalendar` sans le `use` dans
+     `EscalationService`, ce qui faisait échouer toute l'escalade.
+   - Je l'ai terminé : les jours fériés du Cameroun sont maintenant initialisés dans `Seeder`, et le
+     test vérifie qu'ils le sont. Sans cette initialisation, le code n'avait aucun effet. Commité dans
+     `654d1aa` ; T155 est coché.
+3. **T259 et T260 sont cochés depuis `7b91afd`, et leurs tests navigateur existent.**
+   - Modération des avis : `tests/e2e/us21-requests.spec.ts` ; textes SMS :
+     `tests/e2e/admin-console.spec.ts`.
+   - Relis `tasks.md` et `git log` avant d'affirmer qu'une tâche n'est pas faite.
+4. **Un envoi de SMS après une transaction doit être protégé** par `try/catch` avec `Log::write`,
+   comme dans `EscalationService`.
+   - Sans cette protection, une panne du fournisseur renvoyait une erreur 500 sur un devis déjà validé.
+   - Corrigé pour les SMS du code de retrait et de la commande prête (`7c7766f`).
+5. **T306 reste ouvert** jusqu'à T192 (délai d'escalade réglable). Ton choix sur les familles est
+   validé : un produit sans famille est refusé.
+6. **Décisions validées** : T214, aucun interrupteur de partage ; T298, mouvement informatif à
+   quantité 0.
+7. **Copies de travail `Sanara-wt-*`** : ne les supprime pas, je m'en occupe.
+
+**Suite du lot 1, dans cet ordre :**
+
+- **T156** : l'officine déclare une ouverture exceptionnelle un jour férié, et le super admin ajoute
+  les fêtes mobiles de l'année, depuis l'écran Pays (B11).
+- **T191, T192, T296** : réglages d'escalade par pharmacie.
+- **T178** : doublons.
+  - Pour comparer entre pharmacies, ajoute une table d'empreintes **sans `tenant_id`**, qui ne contient
+    que le SHA-256 et la date. Elle reste hors de `TenantTables`.
+  - Ajoute une exception documentée dans `NoRawSqlTest`, si ce test l'exige.
+  - Ne révèle jamais l'autre pharmacie.
+- **T314** : rapports C5.
+
+Ensuite, passe au lot 2.
 
 ## État de départ
 
