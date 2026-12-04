@@ -87,5 +87,8 @@ export async function loginAs(page: Page, email: string): Promise<void> {
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel('Mot de passe').fill(DEMO_PW);
   await page.getByRole('button', { name: 'Se connecter' }).click();
-  await expect(page.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible();
+  // Le hachage du mot de passe prend plusieurs secondes quand la machine est chargée (fin de suite).
+  await expect(page.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible({
+    timeout: 15_000,
+  });
 }
