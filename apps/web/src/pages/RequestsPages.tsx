@@ -6,6 +6,7 @@ import { accessHeader, api, ApiError } from '../api/client';
 import { useDesktop } from '../app/desktop';
 import { money, ProductSearch, useErrorText, type ProductLite } from '../lib/common';
 import { when, type RequestStatus } from '../lib/requests';
+import { AutoReader } from './AssistantPage';
 import {
   loadLexicon,
   readPrescription,
@@ -38,6 +39,7 @@ interface Detail extends Item {
   quote: {
     total: number;
     valid_until: string;
+    auto_level?: number | null;
     lines: {
       id: string;
       label: string;
@@ -210,6 +212,7 @@ function RequestsList() {
           {error}
         </div>
       )}
+      {!closed && items && <AutoReader items={items} />}
       <Table
         rowKey={(r: Item) => r.id}
         rows={shown}
@@ -738,6 +741,11 @@ function RequestDetail() {
           {d.quote && (
             <>
               <h2>{t('req.quoteSentTitle')}</h2>
+              {d.quote.auto_level && (
+                <p>
+                  <Badge tone="wait">{t('ast.autoBadge', { n: d.quote.auto_level })}</Badge>
+                </p>
+              )}
               <ul className="quote">
                 {d.quote.lines.map((l) => (
                   <li

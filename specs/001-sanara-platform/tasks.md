@@ -373,17 +373,17 @@ MVP 1 : US1→US8, US10→US12, US27, US28 · MVP 2 : US18, US19, US21→US24, U
 
 ## Phase 24 : V2 - US25 Autonomie progressive et fiabilité (P2)
 
-- [ ] T205 [P] [US25] Modèles `AutonomyPolicy`, `ReliabilityStat`, `SamplingReview` (`apps/api/prisma/schema.prisma`)
-- [ ] T206 **[TDD]** [US25] Fonction pure `decideAutonomy()` : N1/N2/N3, seuils, produits réglementés toujours humains, retour arrière (`packages/assistant/src/autonomy.spec.ts`)
-- [ ] T207 [US25] Implémentation de `decideAutonomy()` et intégration au pipeline de demande (`packages/assistant/src/autonomy.ts`)
-- [ ] T208 [US25] Calcul des statistiques de fiabilité : taux sans correction, erreurs par catégorie, tendance (`apps/api/src/modules/assistant/reliability.service.ts`)
-- [ ] T209 [US25] Tableau de bord de fiabilité pour le titulaire (`apps/web/src/app/(pharmacy)/assistant/fiabilite/`)
-- [ ] T210 [US25] Changement de niveau avec confirmation explicite et audit ; retour arrière immédiat
-- [ ] T211 [US25] Alerte si le taux d'acceptation chute sous le seuil, proposition de rétrogradation
-- [ ] T212 [US25] Échantillonnage : file de contrôles a posteriori des devis automatiques
-- [ ] T213 [US25] Mention du niveau d'autonomie sur chaque devis automatique
+- [x] T205 [P] [US25] Modèles `AutonomyPolicy`, `ReliabilityStat`, `SamplingReview` (`apps/api/prisma/schema.prisma`) (autonomy_rules, autonomy_changes, quotes.auto_level et echantillon (migration 0034))
+- [x] T206 **[TDD]** [US25] Fonction pure `decideAutonomy()` : N1/N2/N3, seuils, produits réglementés toujours humains, retour arrière (`packages/assistant/src/autonomy.spec.ts`) (packages/assistant/src/autonomy.spec.ts et AutonomyPolicy cote serveur)
+- [x] T207 [US25] Implémentation de `decideAutonomy()` et intégration au pipeline de demande (`packages/assistant/src/autonomy.ts`) (AutonomyService::autoQuote, decision refaite par le serveur ; lecture sur le poste (AutoReader))
+- [x] T208 [US25] Calcul des statistiques de fiabilité : taux sans correction, erreurs par catégorie, tendance (`apps/api/src/modules/assistant/reliability.service.ts`) (taux sans correction, erreurs par categorie, tendance hebdomadaire)
+- [x] T209 [US25] Tableau de bord de fiabilité pour le titulaire (`apps/web/src/app/(pharmacy)/assistant/fiabilite/`) (page Assistant /app/assistant)
+- [x] T210 [US25] Changement de niveau avec confirmation explicite et audit ; retour arrière immédiat (montee confirmee, retour immediat, audit assistant.level)
+- [x] T211 [US25] Alerte si le taux d'acceptation chute sous le seuil, proposition de rétrogradation (alerte et bouton de retour au niveau inferieur)
+- [x] T212 [US25] Échantillonnage : file de contrôles a posteriori des devis automatiques (file de controles a posteriori, verdict juste ou erreur)
+- [x] T213 [US25] Mention du niveau d'autonomie sur chaque devis automatique (mention sur le devis cote patient et cote pharmacie)
 - [ ] T214 [US25] Consentement et anonymisation pour toute utilisation inter-pharmacies des corrections
-- [ ] T215 [US25] Vérification automatique en CI : aucun devis automatique ne contient de produit réglementé (SC-007)
+- [x] T215 [US25] Vérification automatique en CI : aucun devis automatique ne contient de produit réglementé (SC-007) (AutonomyHttpTest et regulatedInAutoQuotes (SC-007))
 
 ## Phase 25 : V2 - US9 Mouvements, pertes, transferts (P2)
 

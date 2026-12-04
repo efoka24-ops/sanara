@@ -544,6 +544,26 @@ final class Routes
             $g->get('/presence', fn (Request $q, Response $r) => $json($r, ['items' => $s->presence->team()]))->add($perm('requests.process'));
             $g->get('/assistant/readings', fn (Request $q, Response $r) => $json($r, $s->requests->readingUsage()))->add($perm('requests.process'));
             $g->post('/assistant/readings', fn (Request $q, Response $r) => $json($r, $s->requests->recordReading((string) ($body($q)['request_id'] ?? ''), $actor($q)), 201))->add($perm('requests.process'));
+            // US25 : autonomie de l'assistant, devis automatiques et contrôles par échantillonnage.
+            $g->get('/assistant/autonomy', fn (Request $q, Response $r) => $json($r, $s->autonomy->overview()))->add($perm('requests.process'));
+            $g->put('/assistant/autonomy/level', function (Request $q, Response $r) use ($s, $body, $actor) {
+                $b = $body($q);
+                $s->autonomy->setLevel((int) ($b['level'] ?? 0), ($b['confirm'] ?? false) === true, isset($b['reason']) ? (string) $b['reason'] : null, $actor($q));
+                return $r->withStatus(204);
+            })->add($perm('assistant.configure'));
+            $g->put('/assistant/autonomy/rules', function (Request $q, Response $r) use ($s, $body, $actor) {
+                $s->autonomy->saveRules($body($q), $actor($q));
+                return $r->withStatus(204);
+            })->add($perm('assistant.configure'));
+            $g->post('/requests/{id}/auto-quote', function (Request $q, Response $r, array $a) use ($s, $json, $body, $actor) {
+                $b = $body($q);
+                return $json($r, $s->autonomy->autoQuote($a['id'], $actor($q), (array) ($b['lines'] ?? []), (array) ($b['anomalies'] ?? [])));
+            })->add($perm('requests.process'));
+            $g->get('/assistant/samples', fn (Request $q, Response $r) => $json($r, ['items' => $s->autonomy->samples()]))->add($perm('requests.process'));
+            $g->post('/assistant/samples/{id}', function (Request $q, Response $r, array $a) use ($s, $body, $actor) {
+                $s->autonomy->checkSample($a['id'], (string) ($body($q)['verdict'] ?? ''), $actor($q));
+                return $r->withStatus(204);
+            })->add($perm('requests.process'));
             $g->get('/assistant/lexicon', fn (Request $q, Response $r) => $json($r, $s->requests->lexicon()))->add($perm('requests.process'));
             $g->get('/pickups/{code}', fn (Request $q, Response $r, array $a) => $json($r, $s->requests->pickup($a['code'])))->add($perm('pickup.validate'));
 

@@ -254,6 +254,7 @@ export function RequestTrackPage() {
       {view.status === 'quoted' && view.quote && (
         <section className="panel stack">
           <h2>{t('track.quoteTitle', { number: view.number })}</h2>
+          {view.quote.auto_level && <p className="muted">{t('track.autoQuote')}</p>}
           <ul className="quote">
             {view.quote.lines.map((l) => (
               <li key={l.id} className={l.available ? undefined : 'is-off'}>

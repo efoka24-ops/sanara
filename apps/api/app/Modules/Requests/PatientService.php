@@ -144,7 +144,7 @@ final class PatientService
             ],
             'events' => array_map(static fn (array $e) => ['kind' => $e['kind'], 'at' => $e['created_at']], $events),
             'quote' => $quote === null ? null : [
-                'total' => (int) $quote['total'], 'valid_until' => $quote['valid_until'],
+                'total' => (int) $quote['total'], 'valid_until' => $quote['valid_until'], 'auto_level' => $quote['auto_level'] === null ? null : (int) $quote['auto_level'],
                 'lines' => array_map(static fn (array $l) => [
                     'id' => $l['id'], 'label' => $l['label'], 'quantity' => (int) $l['quantity'], 'unit_price' => (int) $l['unit_price'],
                     'total' => (int) $l['line_total'], 'available' => (int) $l['available'] === 1,

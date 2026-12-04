@@ -54,7 +54,13 @@ export interface PatientView {
     next_opening: { weekday: number; opens: string; in_days: number } | null;
   };
   events: { kind: string; at: string }[];
-  quote: { total: number; valid_until: string; lines: QuoteLine[] } | null;
+  /** auto_level : devis préparé seul par l'assistant (US25, T213). */
+  quote: {
+    total: number;
+    valid_until: string;
+    auto_level?: number | null;
+    lines: QuoteLine[];
+  } | null;
   pickup_code: string | null;
   pickup_until: string | null;
 }
