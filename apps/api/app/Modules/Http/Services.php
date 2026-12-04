@@ -196,7 +196,7 @@ final class Services
                     $this->notifications->notify((string) $t['id'], 'stock_alert', 'Nouvelles alertes de stock', ($r['stock_alerts'] + $r['expiry_alerts']) . ' produit(s) à surveiller : ruptures, stock bas ou péremption proche.', '/app/stock');
                 }
                 // T223 : relance hebdomadaire des clients qui doivent de l'argent et l'ont accepté.
-                $n += $this->customers->remindDebtors($this->sms, $this->jobs, (string) ($db->one('SELECT name FROM tenants WHERE id = ?', [$t['id']])['name'] ?? 'Votre pharmacie'), $this->smsTexts);
+                $n += $this->customers->remindDebtors($this->sms, $this->jobs, (string) ($this->db->one('SELECT name FROM tenants WHERE id = ?', [$t['id']])['name'] ?? 'Votre pharmacie'), $this->smsTexts);
                 // US35 (T266) : photos d'ordonnance effacées après la durée de conservation.
                 $n += $this->data->purgeRequestDocuments();
                 // US16 : rappel des échéances fournisseurs proches.
