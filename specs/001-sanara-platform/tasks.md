@@ -451,11 +451,11 @@ MVP 1 : US1→US8, US10→US12, US27, US28 · MVP 2 : US18, US19, US21→US24, U
 
 ## Phase 33 : V2 - US33 Supervision, audit, modération (P2)
 
-- [ ] T256 [P] [US33] Modèles `Report` (signalements), `Review` (avis), gabarits de messages éditables
+- [x] T256 [P] [US33] Modèles `Report` (signalements), `Review` (avis), gabarits de messages éditables (avis pharmacy_reviews (migration 0033), signalements et gabarits e-mail/SMS)
 - [x] T257 [US33] Statistiques globales (pharmacies actives, demandes, taux d'escalade) (`apps/web/src/app/(admin)/statistiques/`) (S1 : pharmacies actives, demandes en attente, demandes patients du mois, abonnements à renouveler, urgences et délai moyen de prise en charge)
 - [x] T258 [US33] Consultation filtrable du journal d'audit, lecture seule (journal d'audit filtrable par action, pharmacie et dates, en lecture seule)
-- [ ] T259 [US33] File de modération des signalements et avis (file de modération des signalements faite ; les avis des patients n'existent pas encore)
-- [ ] T260 [US33] Éditeur de gabarits d'emails/SMS FR/EN (modèles d'e-mails FR/EN modifiables avec variables et aperçu ; les SMS ne sont pas encore modifiables)
+- [x] T259 [US33] File de modération des signalements et avis (file de modération des signalements faite ; les avis des patients n'existent pas encore) (file de moderation des signalements et des avis, publication sur la fiche publique)
+- [x] T260 [US33] Éditeur de gabarits d'emails/SMS FR/EN (modèles d'e-mails FR/EN modifiables avec variables et aperçu ; les SMS ne sont pas encore modifiables) (e-mails et SMS FR/EN modifiables, variables controlees, 300 caracteres pour les SMS)
 
 ## Phase 34 : V2 - US35 Notifications, sauvegarde, export, consentements (P2)
 

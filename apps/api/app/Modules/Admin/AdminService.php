@@ -292,7 +292,14 @@ final class AdminService
             foreach (['fr', 'en'] as $loc) {
                 $eff = $this->templates->effective($code, $loc);
                 $def = EmailTemplates::defaults($code, $loc);
-                $out[] = ['code' => $code, 'locale' => $loc, 'subject' => $eff['subject'], 'body' => $eff['body'], 'variables' => EmailTemplates::variables($def['body']), 'customized' => $eff !== $def];
+                $out[] = ['code' => $code, 'locale' => $loc, 'channel' => 'email', 'subject' => $eff['subject'], 'body' => $eff['body'], 'variables' => EmailTemplates::variables($def['body']), 'customized' => $eff !== $def];
+            }
+        }
+        // T260 : SMS modifiables, sans objet.
+        foreach (\Sanara\Modules\Notifications\Sms\SmsTemplates::DEFAULTS as $code => $byLocale) {
+            foreach ($byLocale as $loc => $def) {
+                $row = $this->db->one('SELECT body FROM message_templates WHERE code = ? AND locale = ?', [$code, $loc]);
+                $out[] = ['code' => $code, 'locale' => $loc, 'channel' => 'sms', 'subject' => '', 'body' => (string) ($row['body'] ?? $def), 'variables' => EmailTemplates::variables($def), 'customized' => $row !== null];
             }
         }
         return $out;
@@ -300,15 +307,28 @@ final class AdminService
 
     public function saveTemplate(string $code, string $locale, string $subject, string $body, string $adminId): void
     {
-        if (!in_array($code, EmailTemplates::codes(), true) || !in_array($locale, ['fr', 'en'], true)) {
+        if (!in_array($locale, ['fr', 'en'], true)) {
+            throw new ApiException('not_found', 404);
+        }
+        $sms = \Sanara\Modules\Notifications\Sms\SmsTemplates::DEFAULTS[$code][$locale] ?? null;
+        if ($sms !== null) {
+            if (trim($body) === '' || mb_strlen($body) > \Sanara\Modules\Notifications\Sms\SmsTemplates::MAX) {
+                throw new ApiException('validation_failed', 422, ['fields' => ['body' => trim($body) === '' ? 'required' : 'too_long']]);
+            }
+            $unknown = array_diff(EmailTemplates::variables($body), EmailTemplates::variables($sms));
+            if ($unknown !== []) {
+                throw new ApiException('validation_failed', 422, ['fields' => ['body' => 'unknown_variable'], 'unknown' => array_values($unknown)]);
+            }
+            $subject = 'SMS';
+        } elseif (!in_array($code, EmailTemplates::codes(), true)) {
             throw new ApiException('not_found', 404);
         }
         if (trim($subject) === '' || trim($body) === '') {
             throw new ApiException('validation_failed', 422, ['fields' => ['body' => 'required']]);
         }
         // Un modèle ne peut employer que les variables prévues, sinon l'envoi échouerait.
-        $allowed = EmailTemplates::variables(EmailTemplates::defaults($code, $locale)['body'] . ' ' . EmailTemplates::defaults($code, $locale)['subject']);
-        $unknown = array_diff(EmailTemplates::variables($body . ' ' . $subject), $allowed);
+        $allowed = $sms !== null ? EmailTemplates::variables($sms) : EmailTemplates::variables(EmailTemplates::defaults($code, $locale)['body'] . ' ' . EmailTemplates::defaults($code, $locale)['subject']);
+        $unknown = array_diff(EmailTemplates::variables($body . ' ' . ($sms !== null ? '' : $subject)), $allowed);
         if ($unknown !== []) {
             throw new ApiException('validation_failed', 422, ['fields' => ['body' => 'unknown_variable'], 'unknown' => array_values($unknown)]);
         }

@@ -141,6 +141,32 @@ export function PublicPharmacyPage() {
             </ul>
           )}
         </section>
+        {sheet.reviews && sheet.reviews.count > 0 && (
+          <section className="panel" aria-label={t('review.title')}>
+            <h2>{t('review.title')}</h2>
+            <p>
+              <b className="stars" aria-hidden="true">
+                {'★'.repeat(Math.round(sheet.reviews.average ?? 0))}
+                {'☆'.repeat(5 - Math.round(sheet.reviews.average ?? 0))}
+              </b>{' '}
+              {t('review.summary', {
+                avg: (sheet.reviews.average ?? 0).toLocaleString(locale),
+                n: sheet.reviews.count,
+              })}
+            </p>
+            <ul className="stack">
+              {sheet.reviews.latest.map((r, i) => (
+                <li key={i}>
+                  <q>{r.comment}</q>
+                  <span className="muted">
+                    {' '}
+                    · {r.first_name} · {'★'.repeat(r.rating)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <section className="panel">
           <h2>{t('sheet.services')}</h2>
           {sheet.services.length === 0 ? (

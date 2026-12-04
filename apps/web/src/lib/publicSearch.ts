@@ -41,6 +41,12 @@ export interface PublicSheet extends PublicPharmacy {
   /** Chemins des photos, à préfixer par l'adresse de l'API. */
   photos: string[];
   pharmacist_online: boolean;
+  /** US33 : avis publiés après modération. */
+  reviews?: {
+    average: number | null;
+    count: number;
+    latest: { first_name: string; rating: number; comment: string; created_at: string }[];
+  };
 }
 
 export interface SearchResult {

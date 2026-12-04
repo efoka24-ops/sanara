@@ -225,7 +225,12 @@ final class Routes
             return $res->withStatus(304)->withBody((new \Slim\Psr7\Factory\StreamFactory())->createStream(''));
         };
         $app->get('/public/pharmacies', fn (Request $req, Response $res) => $revalidated($req, $res, $s->publicPharmacies->search($req->getQueryParams())));
-        $app->get('/public/pharmacies/{id}', fn (Request $req, Response $res, array $a) => $revalidated($req, $res, $s->publicPharmacies->find($a['id'])));
+        $app->get('/public/pharmacies/{id}', function (Request $req, Response $res, array $a) use ($s, $revalidated) {
+            $sheet = $s->publicPharmacies->find($a['id']);
+            // US33 : avis publiés après modération.
+            $tid = (string) ($s->db->one('SELECT tenant_id FROM public_pharmacies WHERE id = ?', [$a['id']])['tenant_id'] ?? '');
+            return $revalidated($req, $res, $sheet + ['reviews' => $s->reviews->published($tid)]);
+        });
         $app->get('/public/pharmacies/{id}/photos/{photo}', function (Request $req, Response $res, array $a) use ($s) {
             $p = $s->publicPharmacies->photo($a['id'], $a['photo']);
             $res->getBody()->write($p['bytes']);
@@ -267,6 +272,12 @@ final class Routes
             $out = $s->patients->message($a['code'], (string) ($body($req)['text'] ?? ''));
             self::drainLater($s);
             return $private($json($res, $out));
+        });
+        $app->post('/public/requests/{code}/review', function (Request $req, Response $res, array $a) use ($s, $limit, $body) {
+            $limit($req, 'review', 10, 3600);
+            $b = $body($req);
+            $s->reviews->submit($a['code'], (int) ($b['rating'] ?? 0), isset($b['comment']) ? (string) $b['comment'] : null);
+            return $res->withStatus(204);
         });
         $app->post('/public/requests/{code}/urgent', function (Request $req, Response $res, array $a) use ($s, $json, $limit, $private) {
             $limit($req, 'patient-urgent', 5, 3600);
@@ -398,6 +409,11 @@ final class Routes
                 return $r->withStatus(204);
             })->add($perm('platform.manage'));
             $g->get('/reports', fn (Request $q, Response $r) => $json($r, ['items' => $s->admin->reports($qs($q, 'status'))]))->add($perm('platform.manage'));
+            $g->get('/reviews', fn (Request $q, Response $r) => $json($r, ['items' => $s->reviews->queue($qs($q, 'status'))]))->add($perm('platform.manage'));
+            $g->post('/reviews/{id}', function (Request $q, Response $r, array $a) use ($s, $body) {
+                $s->reviews->moderate($a['id'], (string) ($body($q)['decision'] ?? ''), (string) $q->getAttribute('userId'));
+                return $r->withStatus(204);
+            })->add($perm('platform.manage'));
             $g->post('/reports', function (Request $q, Response $r) use ($s, $json, $body) {
                 $b = $body($q);
                 return $json($r, ['id' => $s->admin->createReport((string) ($b['kind'] ?? 'other'), isset($b['pharmacy_id']) ? (string) $b['pharmacy_id'] : null, (string) ($b['subject'] ?? ''), isset($b['details']) ? (string) $b['details'] : null)], 201);

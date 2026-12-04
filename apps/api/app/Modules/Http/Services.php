@@ -53,6 +53,7 @@ final class Services
     public readonly \Sanara\Modules\Requests\EscalationService $escalation;
     public readonly \Sanara\Modules\Notifications\Sms\SmsProvider $sms;
     public readonly \Sanara\Modules\Notifications\Sms\LocalOtpProvider $otp;
+    public readonly \Sanara\Modules\Notifications\Sms\SmsTemplates $smsTexts;
     public readonly \Sanara\Modules\Team\TeamService $team;
     public readonly \Sanara\Modules\Applications\ActivationResendService $activationResend;
     public readonly \Sanara\Modules\Catalog\CatalogService $catalog;
@@ -67,6 +68,7 @@ final class Services
     public readonly \Sanara\Modules\Notifications\NotificationService $notifications;
     public readonly \Sanara\Modules\Tenants\DataService $data;
     public readonly \Sanara\Modules\Stock\TransferService $transfers;
+    public readonly \Sanara\Modules\Requests\PharmacyReviewService $reviews;
     public readonly \Sanara\Modules\Stock\InventoryService $inventory;
     public readonly \Sanara\Modules\Sales\SalesService $sales;
     public readonly \Sanara\Modules\Sales\CashService $cash;
@@ -101,7 +103,8 @@ final class Services
             ? new \Sanara\Modules\Notifications\Sms\TeeeotpSmsProvider($config->smsUrl, $config->smsKey)
             : new \Sanara\Modules\Notifications\Sms\ConsoleSmsProvider());
         // Codes de vérification générés par Sanara, envoyés par SMS (service configuré) et par e-mail.
-        $this->otp = new \Sanara\Modules\Notifications\Sms\LocalOtpProvider($db, $clock, $this->sms, $config->env === 'testing', $this->jobs);
+        $this->smsTexts = new \Sanara\Modules\Notifications\Sms\SmsTemplates($db);
+        $this->otp = new \Sanara\Modules\Notifications\Sms\LocalOtpProvider($db, $clock, $this->sms, $config->env === 'testing', $this->jobs, $this->smsTexts);
 
         $this->subscriptions = new \Sanara\Modules\Admin\SubscriptionPolicy($db, $clock, $this->jobs);
         $key = base64_decode($config->storageKey, true);
@@ -152,6 +155,7 @@ final class Services
         $this->reference = new \Sanara\Modules\Catalog\ReferenceCatalog($db, $this->catalog);
         $this->stock = new StockService($db, $tdb, $clock, $this->tenant);
         $this->notifications = new \Sanara\Modules\Notifications\NotificationService($db, $clock, $this->authz);
+        $this->reviews = new \Sanara\Modules\Requests\PharmacyReviewService($db, $clock);
         $this->transfers = new \Sanara\Modules\Stock\TransferService($db, $tdb, $this->tenant, $clock, $this->stock, $this->catalog);
         $this->data = new \Sanara\Modules\Tenants\DataService($db, $this->tenant, $clock, $this->storage);
         $this->purchases = new \Sanara\Modules\Purchases\PurchaseService($db, $tdb, $this->tenant, $clock, $this->stock, $this->jobs, $this->notifications);
@@ -166,7 +170,7 @@ final class Services
         $this->sales = new \Sanara\Modules\Sales\SalesService($db, $tdb, $clock, $this->stock, $this->cash, $seq, $this->authz, $this->pin, $this->tenant, $this->customers, $ledger, $this->patientRecords);
         $this->presence = new \Sanara\Modules\Requests\PresenceService($db, $tdb, $this->tenant, $clock);
         $this->dashboard = new \Sanara\Modules\Tenants\DashboardService($db, $tdb, $this->tenant, $clock, $this->authz, $this->cash, $this->stock, $this->presence);
-        $this->escalation = new \Sanara\Modules\Requests\EscalationService($db, $tdb, $this->tenant, $clock, $this->jobs, $this->sms, $ledger);
+        $this->escalation = new \Sanara\Modules\Requests\EscalationService($db, $tdb, $this->tenant, $clock, $this->jobs, $this->sms, $ledger, $this->smsTexts);
         $this->requests = new \Sanara\Modules\Requests\ProcessingService($db, $tdb, $clock, $this->storage, $this->stock, $ledger, $this->escalation, $this->tenant);
         $this->patients = new \Sanara\Modules\Requests\PatientService($db, $tdb, $this->tenant, $clock, $this->storage, $this->jobs, $seq, $ledger, $this->publicPharmacies, $this->presence, $this->escalation);
         $this->returns = new \Sanara\Modules\Sales\ReturnsService($db, $tdb, $clock, $this->sales, $this->cash, $seq, $this->authz, $this->pin, $this->tenant, $this->customers);
@@ -190,7 +194,7 @@ final class Services
                     $this->notifications->notify((string) $t['id'], 'stock_alert', 'Nouvelles alertes de stock', ($r['stock_alerts'] + $r['expiry_alerts']) . ' produit(s) à surveiller : ruptures, stock bas ou péremption proche.', '/app/stock');
                 }
                 // T223 : relance hebdomadaire des clients qui doivent de l'argent et l'ont accepté.
-                $n += $this->customers->remindDebtors($this->sms, $this->jobs, (string) ($db->one('SELECT name FROM tenants WHERE id = ?', [$t['id']])['name'] ?? 'Votre pharmacie'));
+                $n += $this->customers->remindDebtors($this->sms, $this->jobs, (string) ($db->one('SELECT name FROM tenants WHERE id = ?', [$t['id']])['name'] ?? 'Votre pharmacie'), $this->smsTexts);
                 // US35 (T266) : photos d'ordonnance effacées après la durée de conservation.
                 $n += $this->data->purgeRequestDocuments();
                 // US16 : rappel des échéances fournisseurs proches.

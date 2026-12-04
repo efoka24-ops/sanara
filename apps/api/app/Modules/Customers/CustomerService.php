@@ -233,7 +233,7 @@ final class CustomerService
      * T223 : relance des clients qui doivent de l'argent et ont accepté les relances, au plus une fois par semaine,
      * par SMS (numéro connu) et par e-mail (adresse connue).
      */
-    public function remindDebtors(\Sanara\Modules\Notifications\Sms\SmsProvider $sms, \Sanara\Common\Jobs\JobQueue $jobs, string $pharmacy): int
+    public function remindDebtors(\Sanara\Modules\Notifications\Sms\SmsProvider $sms, \Sanara\Common\Jobs\JobQueue $jobs, string $pharmacy, ?\Sanara\Modules\Notifications\Sms\SmsTemplates $texts = null): int
     {
         $tid = $this->ctx->require();
         $limit = $this->clock->stamp($this->clock->now()->modify('-7 days'));
@@ -251,7 +251,7 @@ final class CustomerService
             if (trim((string) $c['phone']) !== '') {
                 try {
                     // Sans accents : un SMS tient en 160 caractères.
-                    $sms->send((string) $c['phone'], mb_substr("$pharmacy : votre solde est de $amount. Merci de passer le regler. Repondez STOP pour ne plus etre relance.", 0, 160));
+                    $sms->send((string) $c['phone'], $texts?->render('sms_debt', ['pharmacie' => $pharmacy, 'montant' => $amount]) ?? mb_substr("$pharmacy : votre solde est de $amount. Merci de passer le regler. Repondez STOP pour ne plus etre relance.", 0, 160));
                     $sent = true;
                 } catch (\Sanara\Modules\Notifications\Sms\SmsException) {
                     // L'e-mail reste possible.

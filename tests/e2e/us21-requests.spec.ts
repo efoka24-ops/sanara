@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { E2E } from '../../playwright.config';
 import { apiAs, loginAs } from './helpers';
 
 const PHOTO = Buffer.from(
@@ -161,6 +162,24 @@ test('US21-US23 : ordonnance envoyée, devis du pharmacien, validation, retrait 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Commande retirée' })).toBeVisible();
   await expect(page.locator('.pickup__code')).toHaveCount(0);
+
+  // US33 : avis du patient, publié seulement après la modération du super admin.
+  const comment = `Accueil rapide ${Date.now().toString(36)}`;
+  await page.getByRole('radio', { name: '4 sur 5' }).click();
+  await page.getByLabel('Un mot pour la pharmacie (facultatif)').fill(comment);
+  await page.getByRole('button', { name: 'Envoyer mon avis' }).click();
+  await expect(page.getByText('Merci pour votre avis !')).toBeVisible();
+  const admin = await (await browser.newContext({ locale: 'fr-FR' })).newPage();
+  await admin.goto('/connexion');
+  await admin.getByLabel('E-mail').fill(E2E.admin.email);
+  await admin.getByLabel('Mot de passe').fill(E2E.admin.password);
+  await admin.getByRole('button', { name: 'Se connecter' }).click();
+  await admin.getByRole('navigation').getByRole('link', { name: 'Avis', exact: true }).click();
+  const card = admin.locator('.cards li', { hasText: comment });
+  await card.getByRole('button', { name: 'Publier' }).click();
+  await expect(admin.getByText('Avis publié.')).toBeVisible();
+  await page.goto(`/pharmacies/${pharmacy}`);
+  await expect(page.getByRole('region', { name: 'Avis des patients' })).toContainText(comment);
 
   // La caisse ouverte ici ne doit pas gêner les autres scénarios.
   const cashier = await apiAs(request, 'cashier@demo.test');

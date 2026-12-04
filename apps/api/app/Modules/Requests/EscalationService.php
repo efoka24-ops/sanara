@@ -36,6 +36,7 @@ final class EscalationService
         private readonly JobQueue $jobs,
         private readonly SmsProvider $sms,
         private readonly RequestLedger $ledger,
+        private readonly ?\Sanara\Modules\Notifications\Sms\SmsTemplates $texts = null,
     ) {
     }
 
@@ -131,7 +132,7 @@ final class EscalationService
                 continue;
             }
             try {
-                $this->sms->send((string) $u['phone'], "Sanara : demande urgente $number pour {$u['name']}. Ouvrez Sanara pour la prendre en charge.");
+                $this->sms->send((string) $u['phone'], $this->texts?->render('sms_urgent', ['numero' => (string) $number, 'pharmacie' => (string) $u['name']]) ?? "Sanara : demande urgente $number pour {$u['name']}. Ouvrez Sanara pour la prendre en charge.");
                 $this->record($requestId, $step, 'sms', (string) $u['id'], 'sent');
             } catch (\Throwable $e) {
                 Log::write('error', 'SMS d’escalade : ' . $e->getMessage(), ['request' => $requestId]);

@@ -34,6 +34,7 @@ const ADMIN_MENU: Array<{ to: string; key: string; end?: boolean }> = [
   { to: '/admin/abonnements', key: 'adm.nav.plans' },
   { to: '/admin/facturation', key: 'adm.nav.billing' },
   { to: '/admin/signalements', key: 'adm.nav.reports' },
+  { to: '/admin/avis', key: 'adm.nav.reviews' },
   { to: '/admin/modeles', key: 'adm.nav.templates' },
   { to: '/admin/audit', key: 'adm.nav.audit' },
   { to: '/admin/pays', key: 'adm.nav.countries' },

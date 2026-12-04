@@ -28,6 +28,7 @@ import {
   AdminPharmacyPage,
   AdminPlansPage,
   AdminReportsPage,
+  AdminReviewsPage,
   AdminSettingsPage,
   AdminTemplatesPage,
 } from './pages/AdminConsole';
@@ -106,6 +107,7 @@ export function Router() {
                       <Route path="abonnements" element={<AdminPlansPage />} />
                       <Route path="facturation" element={<AdminBillingPage />} />
                       <Route path="signalements" element={<AdminReportsPage />} />
+                      <Route path="avis" element={<AdminReviewsPage />} />
                       <Route path="modeles" element={<AdminTemplatesPage />} />
                       <Route path="audit" element={<AdminAuditPage />} />
                       <Route path="pays" element={<AdminCountriesPage />} />

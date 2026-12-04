@@ -24,6 +24,7 @@ final class LocalOtpProvider implements OtpProvider
         private readonly SmsProvider $sms,
         private readonly bool $testing,
         private readonly ?JobQueue $jobs = null,
+        private readonly ?SmsTemplates $texts = null,
     ) {
     }
 
@@ -48,7 +49,7 @@ final class LocalOtpProvider implements OtpProvider
         if ($phone !== null && trim($phone) !== '') {
             try {
                 // Sans accents : un SMS tient en 160 caractères.
-                $this->sms->send($phone, "$code est votre code Sanara. Valide 15 min. Ne le partagez avec personne.");
+                $this->sms->send($phone, $this->texts?->render('sms_code', ['code' => $code], $locale) ?? "$code est votre code Sanara. Valide 15 min. Ne le partagez avec personne.");
             } catch (SmsException $e) {
                 $smsError = $e;
             }

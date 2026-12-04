@@ -1019,6 +1019,7 @@ export function AdminReportsPage() {
 interface Tpl {
   code: string;
   locale: 'fr' | 'en';
+  channel: 'email' | 'sms';
   subject: string;
   body: string;
   variables: string[];
@@ -1095,11 +1096,17 @@ export function AdminTemplatesPage() {
                 </button>
               ))}
             </div>
-            <Field
-              label={t('adm.tpl.subject')}
-              value={draft.subject}
-              onChange={(e) => setDraft({ ...draft, subject: e.target.value })}
-            />
+            {cur.channel === 'sms' ? (
+              <p className="muted">
+                {t('adm.tpl.sms')} · {draft.body.length}/300
+              </p>
+            ) : (
+              <Field
+                label={t('adm.tpl.subject')}
+                value={draft.subject}
+                onChange={(e) => setDraft({ ...draft, subject: e.target.value })}
+              />
+            )}
             <label className="sa-field">
               <span className="sa-field__label">{t('adm.tpl.body')}</span>
               <textarea
@@ -1129,9 +1136,11 @@ export function AdminTemplatesPage() {
                   {t('adm.tpl.reset')}
                 </button>
               )}
-              <Button variant="secondary" onClick={showPreview}>
-                {t('adm.tpl.preview')}
-              </Button>
+              {cur.channel !== 'sms' && (
+                <Button variant="secondary" onClick={showPreview}>
+                  {t('adm.tpl.preview')}
+                </Button>
+              )}
               <Button onClick={save}>{t('common.save')}</Button>
             </div>
             {preview && (
@@ -1143,6 +1152,78 @@ export function AdminTemplatesPage() {
           </section>
         )}
       </div>
+    </div>
+  );
+}
+
+/* ---------- US33 (T259) : modération des avis ---------- */
+interface ReviewRow {
+  id: string;
+  pharmacy: string;
+  first_name: string;
+  rating: number;
+  comment: string | null;
+  status: string;
+  created_at: string;
+}
+export function AdminReviewsPage() {
+  const { t } = useT();
+  const toast = useToast();
+  const err = useAdminError();
+  const [status, setStatus] = useState('pending');
+  const [rows, setRows] = useState<ReviewRow[]>([]);
+  const load = useCallback(() => {
+    api<{ items: ReviewRow[] }>('GET', `/admin/reviews?status=${status}`).then((r) =>
+      setRows(r.items),
+    );
+  }, [status]);
+  useEffect(load, [load]);
+  async function decide(id: string, decision: 'approved' | 'rejected') {
+    try {
+      await api('POST', `/admin/reviews/${id}`, { decision });
+      toast(t(`adm.rev.done.${decision}`));
+      load();
+    } catch (e) {
+      toast(err(e));
+    }
+  }
+  return (
+    <div>
+      <h1>{t('adm.rev.title')}</h1>
+      <div className="tabs" style={{ margin: '12px 0' }}>
+        {['pending', 'approved', 'rejected'].map((s) => (
+          <button
+            key={s}
+            className={`chip${status === s ? ' chip--on' : ''}`}
+            onClick={() => setStatus(s)}
+          >
+            {t(`adm.rev.${s}`)}
+          </button>
+        ))}
+      </div>
+      {rows.length === 0 && <p className="muted">{t('adm.rev.empty')}</p>}
+      <ul className="cards">
+        {rows.map((r) => (
+          <li key={r.id} className="panel">
+            <div className="row">
+              <b>{r.pharmacy}</b>
+              <span aria-label={t('review.star', { n: r.rating })}>{'★'.repeat(r.rating)}</span>
+            </div>
+            <p className="muted">
+              {r.first_name} · {r.created_at.slice(0, 10)}
+            </p>
+            {r.comment && <p>{r.comment}</p>}
+            {r.status === 'pending' && (
+              <div className="actions">
+                <Button variant="secondary" onClick={() => decide(r.id, 'rejected')}>
+                  {t('adm.rev.reject')}
+                </Button>
+                <Button onClick={() => decide(r.id, 'approved')}>{t('adm.rev.approve')}</Button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

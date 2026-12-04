@@ -35,6 +35,62 @@ function PickupQr({ code }: { code: string }) {
   return <canvas ref={canvas} aria-hidden="true" />;
 }
 
+/** US33 (T256) : avis sur la pharmacie après le retrait, publié après modération. */
+function ReviewForm({ path }: { path: string }) {
+  const { t } = useT();
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (done) return <p className="notice">{t('review.thanks')}</p>;
+  async function send() {
+    setBusy(true);
+    try {
+      await api('POST', `${path}/review`, { rating, comment: comment.trim() || null });
+    } catch {
+      // Déjà noté : même remerciement, rien à corriger côté patient.
+    }
+    setBusy(false);
+    setDone(true);
+  }
+  return (
+    <section className="panel stack" aria-label={t('review.ask')}>
+      <h2>{t('review.ask')}</h2>
+      <div role="radiogroup" aria-label={t('review.rating')} className="stars-input">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={rating === n}
+            aria-label={t('review.star', { n })}
+            className={`chip${n <= rating ? ' chip--on' : ''}`}
+            onClick={() => setRating(n)}
+          >
+            {n <= rating ? '★' : '☆'}
+          </button>
+        ))}
+      </div>
+      <label className="sa-field">
+        <span className="sa-field__label">{t('review.comment')}</span>
+        <textarea
+          className="sa-field__input"
+          rows={3}
+          maxLength={500}
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+        />
+      </label>
+      <p className="muted">{t('review.moderated')}</p>
+      <div className="actions">
+        <Button onClick={send} disabled={rating === 0 || busy}>
+          {t('review.send')}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 /** US26, US23 : suivi d'une demande, devis et code de retrait (maquettes P8, P5, P7). */
 export function RequestTrackPage() {
   const { code = '' } = useParams();
@@ -282,6 +338,7 @@ export function RequestTrackPage() {
       )}
 
       {view.status === 'picked_up' && <p className="notice">{t('track.thanks')}</p>}
+      {view.status === 'picked_up' && <ReviewForm path={path} />}
       {(view.status === 'cancelled' || view.status === 'expired') && (
         <p className="notice">
           {t(`track.end.${view.status}`)}{' '}

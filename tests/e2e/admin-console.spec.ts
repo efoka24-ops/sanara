@@ -22,6 +22,7 @@ test('console : chaque entrée du menu ouvre son écran et le bouton retour revi
     ['Abonnements', 'Formules d’abonnement'],
     ['Facturation', 'Facturation'],
     ['Signalements', 'Signalements et modération'],
+    ['Avis', 'Avis des patients'],
     ['Modèles d’e-mails', 'Modèles d’e-mails et de messages'],
     ['Journal d’audit', 'Journal d’audit'],
     ['Pays et zones', 'Pays et zones'],
@@ -94,6 +95,10 @@ test('console : suspension d’une pharmacie, facture saisie à la main, modèle
   await page.getByRole('button', { name: 'Aperçu' }).click();
   await expect(page.getByLabel('Aperçu')).toContainText('Bonjour [responsable]');
   await page.getByRole('button', { name: 'Rétablir le texte d’origine' }).click();
+  // T260 : les SMS se modifient au même endroit, sans objet ni aperçu.
+  await page.getByRole('button', { name: 'SMS : code de connexion' }).click();
+  await expect(page.getByText(/SMS, sans objet · \d+\/300/)).toBeVisible();
+  await expect(page.getByLabel('Objet')).toHaveCount(0);
 
   // Suspension puis réactivation
   await page.getByRole('link', { name: 'Pharmacies', exact: true }).click();
