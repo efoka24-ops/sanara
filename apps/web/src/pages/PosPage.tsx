@@ -173,7 +173,6 @@ export function PosPage() {
       })
       .catch((e) => setError(errText(e)));
     // Une seule fois, à l'ouverture de la caisse depuis le dossier patient.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Comptes proposés pendant la saisie du client (F8).
